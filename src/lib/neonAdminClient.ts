@@ -541,30 +541,35 @@ export async function toggleVehicleInNeon(id: string, isActive: boolean) {
 // =========================================================================
 
 export async function getTripsFromNeon(params?: Record<string, any>): Promise<any> {
-  const rows = await sql`
-    SELECT t.*, c.name AS company_name, d.name AS driver_name, v.registration_no AS vehicle_reg
-    FROM trips t
-    LEFT JOIN companies c ON t.company_id = c.id
-    LEFT JOIN drivers d ON t.driver_id = d.id
-    LEFT JOIN vehicles v ON t.vehicle_id = v.id
-    ORDER BY t.created_at DESC
-  `;
-  let mapped = rows.map(mapTripRow);
-  if (params?.status && params.status !== 'ALL') {
-    mapped = mapped.filter((t) => t.tripStatus === params.status);
+  try {
+    const rows = await sql`
+      SELECT t.*, c.name AS company_name, d.name AS driver_name, v.registration_no AS vehicle_reg
+      FROM trips t
+      LEFT JOIN companies c ON t.company_id = c.id
+      LEFT JOIN drivers d ON t.driver_id = d.id
+      LEFT JOIN vehicles v ON t.vehicle_id = v.id
+      ORDER BY t.created_at DESC
+    `;
+    let mapped = rows.map(mapTripRow);
+    if (params?.status && params.status !== 'ALL') {
+      mapped = mapped.filter((t) => t.tripStatus === params.status);
+    }
+    if (params?.search) {
+      const q = String(params.search).toLowerCase();
+      mapped = mapped.filter(
+        (t) =>
+          t.tripNo?.toLowerCase().includes(q) ||
+          t.passengerName?.toLowerCase().includes(q) ||
+          t.pickup?.toLowerCase().includes(q) ||
+          t.drop?.toLowerCase().includes(q) ||
+          t.companyName?.toLowerCase().includes(q)
+      );
+    }
+    return wrapList(mapped);
+  } catch (err) {
+    console.error('getTripsFromNeon failed:', err);
+    return wrapList([]);
   }
-  if (params?.search) {
-    const q = String(params.search).toLowerCase();
-    mapped = mapped.filter(
-      (t) =>
-        t.tripNo?.toLowerCase().includes(q) ||
-        t.passengerName?.toLowerCase().includes(q) ||
-        t.pickup?.toLowerCase().includes(q) ||
-        t.drop?.toLowerCase().includes(q) ||
-        t.companyName?.toLowerCase().includes(q)
-    );
-  }
-  return wrapList(mapped);
 }
 
 export async function getTripFromNeon(id: string) {
