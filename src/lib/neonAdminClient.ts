@@ -629,26 +629,31 @@ export async function getTripStatusHistoryFromNeon(id: string) {
 // =========================================================================
 
 export async function getWalletsFromNeon(): Promise<any> {
-  const rows = await sql`
-    SELECT w.*,
-      coalesce(vc.name, c.name, 'Atharva Travels') AS entity_name
-    FROM wallets w
-    LEFT JOIN vendors v ON w.entity_id = v.id
-    LEFT JOIN companies vc ON v.company_id = vc.id
-    LEFT JOIN companies c ON w.entity_id = c.id
-    ORDER BY w.updated_at DESC
-  `;
-  return wrapList(
-    rows.map((w: any) => ({
-      id: w.id,
-      entityType: w.entity_type || 'VENDOR',
-      entityId: w.entity_id,
-      entityName: w.entity_name,
-      balance: parseFloat(w.balance || 0),
-      currency: w.currency || 'INR',
-      updatedAt: w.updated_at,
-    }))
-  );
+  try {
+    const rows = await sql`
+      SELECT w.*,
+        coalesce(vc.name, c.name, 'Atharva Travels') AS entity_name
+      FROM wallets w
+      LEFT JOIN vendors v ON w.entity_id = v.id
+      LEFT JOIN companies vc ON v.company_id = vc.id
+      LEFT JOIN companies c ON w.entity_id = c.id
+      ORDER BY w.updated_at DESC
+    `;
+    return wrapList(
+      rows.map((w: any) => ({
+        id: w.id,
+        entityType: w.entity_type || 'VENDOR',
+        entityId: w.entity_id,
+        entityName: w.entity_name,
+        balance: parseFloat(w.balance || 0),
+        currency: w.currency || 'INR',
+        updatedAt: w.updated_at,
+      }))
+    );
+  } catch (err) {
+    console.error('getWalletsFromNeon failed:', err);
+    return wrapList([]);
+  }
 }
 
 export async function getWalletFromNeon(id: string): Promise<any> {
