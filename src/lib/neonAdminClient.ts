@@ -281,6 +281,14 @@ export async function getDashboardFromNeon(): Promise<any> {
     revenueByServiceChart: serviceRows.length
       ? serviceRows
       : [{ service: 'RAC', amount: ts.total_revenue || 0 }],
+    payoutStatusChart: [
+      { status: 'Paid', count: payoutStats.driverPaid > 0 ? 1 : 0 },
+      { status: 'Pending', count: payoutStats.pendingPayouts },
+    ],
+    vendorWalletChart: walletRows.map((w: any) => ({
+      name: w.entity_name || 'Vendor',
+      balance: parseFloat(w.balance || 0),
+    })),
   });
 }
 
