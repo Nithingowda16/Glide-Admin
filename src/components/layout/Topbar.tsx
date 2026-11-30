@@ -1,0 +1,42 @@
+import React from 'react';
+import { Bell } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { adminApi } from '../../lib/api';
+import { Breadcrumbs } from '../ui/Breadcrumbs';
+
+export const Topbar: React.FC = () => {
+  const navigate = useNavigate();
+
+  const { data: notifData } = useQuery({
+    queryKey: ['notifications', 'unread'],
+    queryFn: () => adminApi.getNotifications({ isRead: false, limit: 5 }),
+    staleTime: 60000,
+  });
+
+  const unreadCount = notifData?.data?.total || 0;
+
+  return (
+    <header className="h-14 bg-white border-b border-border flex items-center px-6 gap-4 flex-shrink-0">
+      <div className="flex-1">
+        <Breadcrumbs />
+      </div>
+
+      <div className="flex items-center gap-2">
+        {/* Notifications */}
+        <button
+          onClick={() => navigate('/notifications')}
+          className="relative p-2 rounded-xl text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+          title="Notifications"
+        >
+          <Bell size={18} />
+          {unreadCount > 0 && (
+            <span className="absolute -top-0.5 -right-0.5 bg-blue-600 text-white text-xs rounded-full w-4 h-4 flex items-center justify-center font-bold">
+              {unreadCount > 9 ? '9+' : unreadCount}
+            </span>
+          )}
+        </button>
+      </div>
+    </header>
+  );
+};

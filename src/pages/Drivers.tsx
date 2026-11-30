@@ -1,0 +1,469 @@
+import React, { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { adminApi } from '../lib/api';
+import { DataTable, Column } from '../components/ui/DataTable';
+import { StatusBadge } from '../components/ui/StatusBadge';
+import { SearchBar } from '../components/ui/SearchBar';
+import { Modal } from '../components/ui/Modal';
+import { Drawer } from '../components/ui/Drawer';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { formatCurrency, formatDate } from '../lib/utils';
+import { Driver } from '../types';
+import { Plus, Users, Phone, Award, Car, Check, Ban, Eye, Edit } from 'lucide-react';
+import toast from 'react-hot-toast';
+
+export const Drivers: React.FC = () => {
+  const queryClient = useQueryClient();
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [companyFilter, setCompanyFilter] = useState('ALL');
+  const [page, setPage] = useState(1);
+
+  const [isAddOpen, setIsAddOpen] = useState(false);
+  const [editDriver, setEditDriver] = useState<Driver | null>(null);
+  const [detailDriver, setDetailDriver] = useState<Driver | null>(null);
+  const [toggleTarget, setToggleTarget] = useState<Driver | null>(null);
+
+  const [formData, setFormData] = useState({
+    name: '',
+    phone: '',
+    licenseNo: '',
+    companyId: '',
+  });
+
+  const { data: companiesData } = useQuery({
+    queryKey: ['companiesList'],
+    queryFn: () => adminApi.getCompanies({ limit: 100 }),
+  });
+
+  const { data, isLoading } = useQuery({
+    queryKey: ['drivers', search, statusFilter, companyFilter, page],
+    queryFn: () =>
+      adminApi.getDrivers({
+        search,
+        status: statusFilter !== 'ALL' ? statusFilter : undefined,
+        companyId: companyFilter !== 'ALL' ? companyFilter : undefined,
+        page,
+        limit: 10,
+      }),
+  });
+
+  const drivers: Driver[] = data?.data?.data || [];
+  const total = data?.data?.total || 0;
+  const totalPages = data?.data?.totalPages || 1;
+
+  const createMutation = useMutation({
+    mutationFn: (data: typeof formData) => adminApi.createDriver(data),
+    onSuccess: () => {
+      toast.success('Driver registered successfully');
+      queryClient.invalidateQueries({ queryKey: ['drivers'] });
+      setIsAddOpen(false);
+      resetForm();
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: Partial<Driver> }) =>
+      adminApi.updateDriver(id, data),
+    onSuccess: () => {
+      toast.success('Driver record updated');
+      queryClient.invalidateQueries({ queryKey: ['drivers'] });
+      setEditDriver(null);
+    },
+  });
+
+  const toggleMutation = useMutation({
+    mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
+      adminApi.toggleDriver(id, isActive),
+    onSuccess: () => {
+      toast.success('Driver status updated');
+      queryClient.invalidateQueries({ queryKey: ['drivers'] });
+      setToggleTarget(null);
+    },
+  });
+
+  const resetForm = () => {
+    setFormData({ name: '', phone: '', licenseNo: '', companyId: '' });
+  };
+
+  const handleOpenEdit = (driver: Driver) => {
+    setEditDriver(driver);
+    setFormData({
+      name: driver.name,
+      phone: driver.phone,
+      licenseNo: driver.licenseNo,
+      companyId: driver.companyId,
+    });
+  };
+
+  const columns: Column<Driver>[] = [
+    {
+      key: 'name',
+      header: 'Driver Name',
+      sortable: true,
+      render: (driver) => (
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 rounded-full bg-slate-900 text-amber-400 font-bold text-xs flex items-center justify-center">
+            {driver.name.slice(0, 1)}
+          </div>
+          <div>
+            <p className="font-semibold text-slate-900">{driver.name}</p>
+            <p className="text-xs text-slate-400 font-mono">{driver.phone}</p>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'licenseNo',
+      header: 'License No',
+      render: (driver) => (
+        <span className="font-mono text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+          {driver.licenseNo}
+        </span>
+      ),
+    },
+    {
+      key: 'company',
+      header: 'Assigned Company',
+      render: (driver) => (
+        <span className="text-xs font-medium text-slate-700">
+          {driver.companyName || driver.companyId}
+        </span>
+      ),
+    },
+    {
+      key: 'vehicle',
+      header: 'Active Vehicle',
+      render: (driver) =>
+        driver.vehicle ? (
+          <div className="text-xs">
+            <span className="font-mono font-semibold text-slate-800">
+              {driver.vehicle.registrationNo}
+            </span>
+            <span className="text-slate-400 block">{driver.vehicle.model}</span>
+          </div>
+        ) : (
+          <span className="text-xs text-slate-400 italic">Unassigned</span>
+        ),
+    },
+    {
+      key: 'isActive',
+      header: 'Status',
+      sortable: true,
+      render: (driver) => <StatusBadge status={driver.isActive ? 'ACTIVE' : 'INACTIVE'} />,
+    },
+    {
+      key: 'tripsCompleted',
+      header: 'Trips',
+      sortable: true,
+      render: (driver) => (
+        <span className="font-medium text-slate-800">{driver.tripsCompleted ?? 0}</span>
+      ),
+    },
+    {
+      key: 'earnings',
+      header: 'Total Earnings',
+      sortable: true,
+      render: (driver) => (
+        <span className="font-semibold text-emerald-600">
+          {formatCurrency(driver.earnings ?? 0)}
+        </span>
+      ),
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      render: (driver) => (
+        <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+          <button
+            onClick={() => setDetailDriver(driver)}
+            className="p-1.5 rounded hover:bg-slate-100 text-slate-500 hover:text-slate-700"
+            title="View Details"
+          >
+            <Eye size={16} />
+          </button>
+          <button
+            onClick={() => handleOpenEdit(driver)}
+            className="p-1.5 rounded hover:bg-slate-100 text-slate-500 hover:text-amber-600"
+            title="Edit Driver"
+          >
+            <Edit size={16} />
+          </button>
+          <button
+            onClick={() => setToggleTarget(driver)}
+            className={`p-1.5 rounded hover:bg-slate-100 ${
+              driver.isActive ? 'text-red-500 hover:text-red-600' : 'text-emerald-500 hover:text-emerald-600'
+            }`}
+            title={driver.isActive ? 'Deactivate' : 'Activate'}
+          >
+            {driver.isActive ? <Ban size={16} /> : <Check size={16} />}
+          </button>
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="page-title">Drivers Registry</h1>
+          <p className="text-slate-500 text-sm mt-0.5">
+            Verified platform drivers, licenses, assignments, and lifetime payouts
+          </p>
+        </div>
+        <button
+          onClick={() => {
+            resetForm();
+            setIsAddOpen(true);
+          }}
+          className="btn-primary"
+        >
+          <Plus size={16} />
+          Add Driver
+        </button>
+      </div>
+
+      {/* Filter and Search */}
+      <div className="flex flex-col sm:flex-row items-center gap-3">
+        <SearchBar
+          value={search}
+          onChange={(val) => {
+            setSearch(val);
+            setPage(1);
+          }}
+          placeholder="Search by name, phone, license..."
+          className="flex-1 w-full sm:w-auto"
+        />
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          <select
+            value={companyFilter}
+            onChange={(e) => {
+              setCompanyFilter(e.target.value);
+              setPage(1);
+            }}
+            className="select-field w-full sm:w-44"
+          >
+            <option value="ALL">All Companies</option>
+            {companiesData?.data?.data?.map((c: any) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPage(1);
+            }}
+            className="select-field w-full sm:w-36"
+          >
+            <option value="ALL">All Status</option>
+            <option value="ACTIVE">Active</option>
+            <option value="INACTIVE">Inactive</option>
+          </select>
+        </div>
+      </div>
+
+      <DataTable
+        columns={columns}
+        data={drivers}
+        loading={isLoading}
+        page={page}
+        totalPages={totalPages}
+        total={total}
+        onPageChange={setPage}
+        onRowClick={(d) => setDetailDriver(d)}
+        emptyTitle="No drivers found"
+        emptyMessage="Try adjusting filters or onboarding a new driver."
+      />
+
+      {/* Add / Edit Driver Modal */}
+      <Modal
+        isOpen={isAddOpen || !!editDriver}
+        onClose={() => {
+          setIsAddOpen(false);
+          setEditDriver(null);
+          resetForm();
+        }}
+        title={editDriver ? 'Edit Driver Information' : 'Onboard Driver'}
+        size="md"
+        footer={
+          <>
+            <button
+              onClick={() => {
+                setIsAddOpen(false);
+                setEditDriver(null);
+                resetForm();
+              }}
+              className="btn-secondary"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={() => {
+                if (editDriver) {
+                  updateMutation.mutate({ id: editDriver.id, data: formData });
+                } else {
+                  createMutation.mutate(formData);
+                }
+              }}
+              disabled={createMutation.isPending || updateMutation.isPending}
+              className="btn-primary"
+            >
+              {editDriver ? 'Update Driver' : 'Complete Onboarding'}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="label">Full Name *</label>
+            <input
+              type="text"
+              className="input-field"
+              placeholder="e.g. Ramesh Chandra"
+              value={formData.name}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+            />
+          </div>
+          <div>
+            <label className="label">Contact Phone *</label>
+            <input
+              type="tel"
+              className="input-field"
+              placeholder="+91 98765 00000"
+              value={formData.phone}
+              onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+            />
+          </div>
+          <div>
+            <label className="label">Driver Driving License Number *</label>
+            <input
+              type="text"
+              className="input-field uppercase font-mono"
+              placeholder="e.g. DL-042021008821"
+              value={formData.licenseNo}
+              onChange={(e) => setFormData({ ...formData, licenseNo: e.target.value })}
+            />
+          </div>
+          <div>
+            <label className="label">Assigned Transport Partner / Company *</label>
+            <select
+              className="select-field"
+              value={formData.companyId}
+              onChange={(e) => setFormData({ ...formData, companyId: e.target.value })}
+            >
+              <option value="">Select Company...</option>
+              {companiesData?.data?.data?.map((c: any) => (
+                <option key={c.id} value={c.id}>
+                  {c.name} ({c.code})
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Driver Detail Drawer */}
+      <Drawer
+        isOpen={!!detailDriver}
+        onClose={() => setDetailDriver(null)}
+        title="Driver Profile & History"
+        width="540px"
+      >
+        {detailDriver && (
+          <div className="p-6 space-y-6">
+            <div className="flex items-start justify-between border-b border-border pb-5">
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 rounded-full bg-slate-900 text-amber-400 font-bold text-lg flex items-center justify-center">
+                  {detailDriver.name.slice(0, 1)}
+                </div>
+                <div>
+                  <h3 className="text-xl font-bold text-slate-900">{detailDriver.name}</h3>
+                  <p className="text-xs text-slate-500 font-mono">{detailDriver.phone}</p>
+                </div>
+              </div>
+              <StatusBadge status={detailDriver.isActive ? 'ACTIVE' : 'INACTIVE'} />
+            </div>
+
+            {/* Performance Stats */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="card p-3 bg-slate-50">
+                <span className="text-xs text-slate-500 uppercase font-semibold">Completed Trips</span>
+                <p className="text-xl font-bold text-slate-900 mt-1">
+                  {detailDriver.tripsCompleted ?? 0}
+                </p>
+              </div>
+              <div className="card p-3 bg-slate-50">
+                <span className="text-xs text-slate-500 uppercase font-semibold">Lifetime Earnings</span>
+                <p className="text-xl font-bold text-emerald-600 mt-1">
+                  {formatCurrency(detailDriver.earnings ?? 0)}
+                </p>
+              </div>
+            </div>
+
+            {/* License & Vehicle Assignment */}
+            <div className="space-y-3">
+              <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                Vehicle & Credentials
+              </h4>
+              <div className="bg-slate-50 p-4 rounded-lg border border-border space-y-2 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-slate-500">License Number:</span>
+                  <span className="font-mono font-medium text-slate-800">{detailDriver.licenseNo}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Transport Partner:</span>
+                  <span className="font-medium text-slate-800">
+                    {detailDriver.companyName || detailDriver.companyId}
+                  </span>
+                </div>
+                {detailDriver.vehicle && (
+                  <>
+                    <div className="flex justify-between pt-2 border-t border-border">
+                      <span className="text-slate-500">Assigned Car:</span>
+                      <span className="font-mono font-semibold text-slate-800">
+                        {detailDriver.vehicle.registrationNo}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Model:</span>
+                      <span className="text-slate-800">{detailDriver.vehicle.model}</span>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-2 text-xs text-slate-400 border-t border-border pt-4">
+              <p>Onboarded: {formatDate(detailDriver.createdAt)}</p>
+              <p>Last Sync: {formatDate(detailDriver.updatedAt)}</p>
+            </div>
+          </div>
+        )}
+      </Drawer>
+
+      <ConfirmDialog
+        isOpen={!!toggleTarget}
+        onClose={() => setToggleTarget(null)}
+        onConfirm={() => {
+          if (toggleTarget) {
+            toggleMutation.mutate({
+              id: toggleTarget.id,
+              isActive: !toggleTarget.isActive,
+            });
+          }
+        }}
+        title={toggleTarget?.isActive ? 'Deactivate Driver' : 'Activate Driver'}
+        message={`Are you sure you want to ${
+          toggleTarget?.isActive ? 'deactivate' : 'activate'
+        } ${toggleTarget?.name}?`}
+        variant={toggleTarget?.isActive ? 'danger' : 'info'}
+        loading={toggleMutation.isPending}
+      />
+    </div>
+  );
+};
