@@ -57,12 +57,14 @@ export function downloadCSV(data: Record<string, unknown>[], filename: string) {
 }
 
 export function getInitials(name: string): string {
+  if (!name || typeof name !== 'string') return 'A';
   return name
-    .split(' ')
+    .trim()
+    .split(/\s+/)
     .slice(0, 2)
-    .map((n) => n[0])
+    .map((n) => n[0] || '')
     .join('')
-    .toUpperCase();
+    .toUpperCase() || 'A';
 }
 
 export function truncate(str: string, length = 30): string {

@@ -363,7 +363,7 @@ export const Dashboard: React.FC = () => {
                   dataKey="count"
                   nameKey="status"
                 >
-                  {stats.payoutStatusChart.map((_, index) => (
+                  {(stats.payoutStatusChart || []).map((_, index) => (
                     <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                   ))}
                 </Pie>
@@ -461,7 +461,7 @@ export const Dashboard: React.FC = () => {
               </thead>
               <tbody className="divide-y divide-border text-sm">
                 {(stats.recentTrips || []).length > 0 ? (
-                  stats.recentTrips.map((trip: any) => (
+                  (stats.recentTrips || []).map((trip: any) => (
                     <tr key={trip.id} className="hover:bg-slate-50">
                       <td className="py-2.5 font-medium text-slate-800">{trip.tripNo || trip.id}</td>
                       <td className="py-2.5">
@@ -516,7 +516,7 @@ export const Dashboard: React.FC = () => {
               </thead>
               <tbody className="divide-y divide-border text-sm">
                 {(stats.recentPayments || []).length > 0 ? (
-                  stats.recentPayments.map((pay: any) => (
+                  (stats.recentPayments || []).map((pay: any) => (
                     <tr key={pay.id} className="hover:bg-slate-50">
                       <td className="py-2.5 font-medium text-slate-800">{pay.tripNo || pay.id}</td>
                       <td className="py-2.5 text-xs text-slate-500 font-mono">{pay.gateway}</td>
