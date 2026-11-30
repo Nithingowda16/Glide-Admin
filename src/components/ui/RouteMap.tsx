@@ -44,8 +44,6 @@ export const RouteMap: React.FC<RouteMapProps> = ({
     if (typeof window === 'undefined' || !window.L || !mapContainerRef.current) {
       return;
     }
-      return;
-    }
 
     const L = window.L;
 
