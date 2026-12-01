@@ -236,10 +236,15 @@ export const LiveTrips: React.FC = () => {
             />
           </div>
         ) : (
-          <div className="h-[460px] rounded-xl bg-slate-50 border border-dashed border-slate-200 flex flex-col items-center justify-center text-slate-400 text-sm">
-            <Navigation size={28} className="mb-2 text-slate-300" />
-            <p className="font-semibold text-slate-600">No active trips on the road</p>
-            <p className="text-xs mt-0.5">Live route map will appear automatically when a trip is active.</p>
+          <div className="h-[460px] rounded-xl overflow-hidden border border-slate-200 relative">
+            <iframe
+              title="Live Fleet Map"
+              className="w-full h-full border-0"
+              src="https://www.openstreetmap.org/export/embed.html?bbox=77.45%2C12.85%2C77.75%2C13.10&layer=mapnik"
+            />
+            <div className="absolute bottom-3 left-3 bg-white/95 backdrop-blur px-3 py-1.5 rounded-lg border border-slate-200 shadow-xs text-xs font-semibold text-slate-700">
+              0 active trips · Waiting for live dispatch
+            </div>
           </div>
         )}
       </div>
