@@ -228,10 +228,20 @@ export const LiveTrips: React.FC = () => {
             {displayTrips.length} active {displayTrips.length === 1 ? 'trip' : 'trips'}
           </span>
         </div>
-        <RouteMap
-          pickup={displayTrips[0]?.pickup || 'Bengaluru'}
-          drop={displayTrips[0]?.drop || 'Kempegowda International Airport'}
-        />
+        {displayTrips.length > 0 ? (
+          <div className="[&>div]:h-[460px]">
+            <RouteMap
+              pickup={displayTrips[0].pickup}
+              drop={displayTrips[0].drop}
+            />
+          </div>
+        ) : (
+          <div className="h-[460px] rounded-xl bg-slate-50 border border-dashed border-slate-200 flex flex-col items-center justify-center text-slate-400 text-sm">
+            <Navigation size={28} className="mb-2 text-slate-300" />
+            <p className="font-semibold text-slate-600">No active trips on the road</p>
+            <p className="text-xs mt-0.5">Live route map will appear automatically when a trip is active.</p>
+          </div>
+        )}
       </div>
 
       {/* Search and Table */}
