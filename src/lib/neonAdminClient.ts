@@ -123,6 +123,21 @@ export async function loginWithNeon(email: string, password: string) {
     });
   }
 
+  if (cleanEmail === 'finance.admin@atharvatravels.com' && password === 'password') {
+    return wrap({
+      accessToken: `glide-admin.fin.${Date.now()}`,
+      refreshToken: `glide-refresh.fin.${Date.now()}`,
+      user: {
+        id: 'usr_fin_atharva',
+        name: 'Finance Admin',
+        email: 'finance.admin@atharvatravels.com',
+        role: 'FINANCE' as AdminRole,
+        isActive: true,
+        createdAt: new Date().toISOString(),
+      },
+    });
+  }
+
   throw { response: { data: { message: 'Invalid email or password' } } };
 }
 
