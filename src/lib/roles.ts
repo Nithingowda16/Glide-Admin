@@ -104,7 +104,7 @@ export const ROLE_CONFIG: Record<AdminRole, RoleDefinition> = {
   },
   VENDOR: {
     key: 'VENDOR',
-    label: 'Vendor',
+    label: 'Vendor Admin',
     badgeColor: 'bg-blue-500/20 text-blue-300 border-blue-500/30',
     description: 'Vendor company management, vendor trips, wallet balances, and reports.',
     allowedRoutes: [
