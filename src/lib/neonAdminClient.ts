@@ -153,6 +153,21 @@ export async function loginWithNeon(email: string, password: string) {
     });
   }
 
+  if (cleanEmail === 'induction.admin@atharvatravels.com' && password === 'password') {
+    return wrap({
+      accessToken: `glide-admin.induction.${Date.now()}`,
+      refreshToken: `glide-refresh.induction.${Date.now()}`,
+      user: {
+        id: 'usr_induction_atharva',
+        name: 'Driver & Vehicle Admin',
+        email: 'induction.admin@atharvatravels.com',
+        role: 'DRIVER_VEHICLE' as AdminRole,
+        isActive: true,
+        createdAt: new Date().toISOString(),
+      },
+    });
+  }
+
   throw { response: { data: { message: 'Invalid email or password' } } };
 }
 

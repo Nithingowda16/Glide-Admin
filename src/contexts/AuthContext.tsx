@@ -109,6 +109,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(vendorAdminUser);
         return;
       }
+      if (cleanEmail === 'induction.admin@atharvatravels.com' && password === 'password') {
+        const inductionAdminUser: User = {
+          id: 'usr_induction_atharva',
+          name: 'Driver & Vehicle Admin',
+          email: 'induction.admin@atharvatravels.com',
+          phone: '+91 98765 43210',
+          role: 'DRIVER_VEHICLE',
+          isActive: true,
+          createdAt: new Date().toISOString(),
+        };
+        const token = `glide_induction_token_${Date.now()}`;
+        localStorage.setItem('accessToken', token);
+        localStorage.setItem('refreshToken', `glide_induction_refresh_${Date.now()}`);
+        localStorage.setItem('user', JSON.stringify(inductionAdminUser));
+        setUser(inductionAdminUser);
+        return;
+      }
       throw err;
     }
   }, []);
