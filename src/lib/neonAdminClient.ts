@@ -253,7 +253,7 @@ export async function getDashboardFromNeon(): Promise<any> {
         FROM trips
       `,
       sql`SELECT count(*)::int AS active_vendors FROM vendors WHERE is_active = true`,
-      sql`SELECT count(*)::int AS active_drivers FROM drivers WHERE is_active = true`,
+      sql`SELECT count(*)::int AS active_drivers FROM vehicles`,
       sql`
         SELECT t.*, c.name AS company_name, d.name AS driver_name, v.registration_no AS vehicle_reg
         FROM trips t

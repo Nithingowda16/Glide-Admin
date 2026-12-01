@@ -157,30 +157,30 @@ export const Dashboard: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <KPICard
           title="Total Registered Vendors"
-          value={formatNumber(custMetrics.totalCustomers)}
-          change={`${custMetrics.activeCustomers} currently active`}
+          value={formatNumber(stats.activeVendors)}
+          change={`${stats.activeVendors} currently active`}
           changeType="positive"
           icon={<UserCheck size={20} />}
           accentColor="#0ea5e9"
-          loading={isLoadingCustomerMetrics}
+          loading={isLoading}
         />
         <KPICard
           title="Vendor Ride Bookings"
-          value={formatNumber(custMetrics.totalCustomerBookings)}
+          value={formatNumber(stats.totalTrips)}
           change="Prepaid vendor rides"
           changeType="positive"
           icon={<Route size={20} />}
           accentColor="#8b5cf6"
-          loading={isLoadingCustomerMetrics}
+          loading={isLoading}
         />
         <KPICard
           title="Vendor Direct Revenue"
-          value={formatCurrency(custMetrics.customerRevenue)}
+          value={formatCurrency(stats.totalRevenue)}
           change="Razorpay verified collections"
           changeType="positive"
           icon={<IndianRupee size={20} />}
           accentColor="#10b981"
-          loading={isLoadingCustomerMetrics}
+          loading={isLoading}
         />
         <KPICard
           title="Vendor Refunds"
