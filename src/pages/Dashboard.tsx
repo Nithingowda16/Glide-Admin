@@ -97,10 +97,18 @@ export const Dashboard: React.FC = () => {
             Real-time platform operations and financial insights
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 flex-wrap">
           <Link to="/trips" className="btn-primary">
             <Route size={16} />
             View Live Trips
+          </Link>
+          <Link to="/bookings" className="btn-primary">
+            <Clock size={16} />
+            Upcoming Trips
+          </Link>
+          <Link to="/trips?status=PENDING" className="btn-primary">
+            <Route size={16} />
+            Reservations
           </Link>
         </div>
       </div>
