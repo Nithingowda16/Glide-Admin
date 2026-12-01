@@ -92,6 +92,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(finAdminUser);
         return;
       }
+      if (cleanEmail === 'vendor.admin@atharvatravels.com' && password === 'password') {
+        const vendorAdminUser: User = {
+          id: 'usr_vendor_atharva',
+          name: 'Vendor Admin',
+          email: 'vendor.admin@atharvatravels.com',
+          phone: '+91 98765 43210',
+          role: 'VENDOR',
+          isActive: true,
+          createdAt: new Date().toISOString(),
+        };
+        const token = `glide_vendor_token_${Date.now()}`;
+        localStorage.setItem('accessToken', token);
+        localStorage.setItem('refreshToken', `glide_vendor_refresh_${Date.now()}`);
+        localStorage.setItem('user', JSON.stringify(vendorAdminUser));
+        setUser(vendorAdminUser);
+        return;
+      }
       throw err;
     }
   }, []);
