@@ -35,10 +35,14 @@ import {
 } from 'recharts';
 import { DashboardStats, Trip, Payment } from '../types';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext';
+import { getRoleConfig } from '../lib/roles';
 
 const COLORS = ['#0f172a', '#f59e0b', '#10b981', '#3b82f6', '#ef4444', '#8b5cf6'];
 
 export const Dashboard: React.FC = () => {
+  const { user } = useAuth();
+  const canViewFinance = getRoleConfig(user?.role).canApproveFinance;
   const { data, isLoading } = useQuery<{ data: DashboardStats }>({
     queryKey: ['adminDashboard'],
     queryFn: () => adminApi.getDashboard(),
@@ -181,8 +185,9 @@ export const Dashboard: React.FC = () => {
         />
       </div>
 
-      {/* Financial Summary Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* Financial Summary Row (Finance & Super Admin only) */}
+      {canViewFinance && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="card p-4 flex items-center gap-3 bg-gradient-to-br from-amber-50 to-white border-amber-200">
           <div className="p-2.5 rounded-lg bg-amber-500 text-white">
             <Percent size={18} />
@@ -239,9 +244,10 @@ export const Dashboard: React.FC = () => {
           </div>
         </div>
       </div>
+      )}
 
       {/* Low Wallet Balance Alert Bar if any */}
-      {stats.lowBalanceWallets && stats.lowBalanceWallets.length > 0 && (
+      {canViewFinance && stats.lowBalanceWallets && stats.lowBalanceWallets.length > 0 && (
         <div className="bg-amber-50 border-l-4 border-amber-500 p-4 rounded-r-lg shadow-sm">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -342,8 +348,10 @@ export const Dashboard: React.FC = () => {
           </div>
         </div>
 
-        {/* Payout Status Distribution */}
-        <div className="card p-5">
+        {/* Payout Status Distribution & Vendor Wallet Balances (Finance & Super Admin only) */}
+        {canViewFinance && (
+          <>
+          <div className="card p-5">
           <div className="flex items-center justify-between mb-4">
             <div>
               <h3 className="section-title">Payout Status Breakdown</h3>
@@ -430,6 +438,8 @@ export const Dashboard: React.FC = () => {
             </ResponsiveContainer>
           </div>
         </div>
+          </>
+        )}
       </div>
 
       {/* Recent Trips & Recent Payments Grid */}
@@ -489,7 +499,8 @@ export const Dashboard: React.FC = () => {
           </div>
         </div>
 
-        {/* Recent Payments */}
+        {/* Recent Payments (Finance & Super Admin only) */}
+        {canViewFinance && (
         <div className="card p-5">
           <div className="flex items-center justify-between mb-4">
             <div>
@@ -539,6 +550,7 @@ export const Dashboard: React.FC = () => {
             </table>
           </div>
         </div>
+        )}
       </div>
     </div>
   );

@@ -58,6 +58,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(superAdminUser);
         return;
       }
+      if (cleanEmail === 'operations.admin@atharvatravels.com' && password === 'password') {
+        const opsAdminUser: User = {
+          id: 'usr_ops_atharva',
+          name: 'Operations Admin',
+          email: 'operations.admin@atharvatravels.com',
+          phone: '+91 98765 43210',
+          role: 'OPERATIONS',
+          isActive: true,
+          createdAt: new Date().toISOString(),
+        };
+        const token = `glide_ops_token_${Date.now()}`;
+        localStorage.setItem('accessToken', token);
+        localStorage.setItem('refreshToken', `glide_ops_refresh_${Date.now()}`);
+        localStorage.setItem('user', JSON.stringify(opsAdminUser));
+        setUser(opsAdminUser);
+        return;
+      }
       throw err;
     }
   }, []);
