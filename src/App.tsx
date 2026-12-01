@@ -88,6 +88,8 @@ export const App: React.FC = () => {
             {/* Sub-modules & linked administrative screens */}
             <Route path="customers" element={<RoleRoute path="/customers"><Customers /></RoleRoute>} />
             <Route path="vehicles" element={<RoleRoute path="/vehicles"><Vehicles /></RoleRoute>} />
+            <Route path="driver-induction" element={<RoleRoute path="/driver-induction"><Drivers /></RoleRoute>} />
+            <Route path="vehicle-induction" element={<RoleRoute path="/vehicle-induction"><Vehicles /></RoleRoute>} />
             <Route path="payments" element={<RoleRoute path="/payments"><Payments /></RoleRoute>} />
             <Route path="refunds" element={<RoleRoute path="/refunds"><Refunds /></RoleRoute>} />
             <Route path="commission" element={<RoleRoute path="/commission"><CommissionPage /></RoleRoute>} />

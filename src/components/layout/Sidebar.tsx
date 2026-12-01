@@ -19,6 +19,8 @@ import {
   Palette,
   Check,
   ShieldCheck,
+  UserCheck,
+  CarFront,
 } from 'lucide-react';
 import { cn, getInitials } from '../../lib/utils';
 import { useAuth } from '../../contexts/AuthContext';
@@ -36,6 +38,9 @@ const navItems = [
   { label: 'Dashboard', icon: LayoutDashboard, to: '/' },
   { label: 'Vendors', icon: Building2, to: '/vendors' },
   { label: 'Vehicles', icon: Car, to: '/vehicles' },
+  { label: 'Drivers', icon: UserIcon, to: '/drivers' },
+  { label: 'Driver Induction', icon: UserCheck, to: '/driver-induction' },
+  { label: 'Vehicle Induction', icon: CarFront, to: '/vehicle-induction' },
   { label: 'Booking', icon: CalendarCheck, to: '/bookings' },
   { label: 'Live Trips', icon: Radio, to: '/livetrips' },
   { label: 'Wallets', icon: Wallet, to: '/wallets' },
