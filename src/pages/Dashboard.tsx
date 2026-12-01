@@ -98,7 +98,7 @@ export const Dashboard: React.FC = () => {
           </p>
         </div>
         <div className="flex items-center gap-3 flex-wrap">
-          <Link to="/trips" className="btn-primary">
+          <Link to="/livetrips" className="btn-primary">
             <Route size={16} />
             View Live Trips
           </Link>
