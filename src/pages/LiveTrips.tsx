@@ -231,7 +231,6 @@ export const LiveTrips: React.FC = () => {
         <RouteMap
           pickup={displayTrips[0]?.pickup || 'Bengaluru'}
           drop={displayTrips[0]?.drop || 'Kempegowda International Airport'}
-          status={displayTrips[0]?.tripStatus}
         />
       </div>
 
