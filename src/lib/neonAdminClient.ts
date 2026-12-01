@@ -168,6 +168,21 @@ export async function loginWithNeon(email: string, password: string) {
     });
   }
 
+  if (cleanEmail === 'support.admin@atharvatravels.com' && password === 'password') {
+    return wrap({
+      accessToken: `glide-admin.support.${Date.now()}`,
+      refreshToken: `glide-refresh.support.${Date.now()}`,
+      user: {
+        id: 'usr_support_atharva',
+        name: 'Help Desk & Support Admin',
+        email: 'support.admin@atharvatravels.com',
+        role: 'SUPPORT' as AdminRole,
+        isActive: true,
+        createdAt: new Date().toISOString(),
+      },
+    });
+  }
+
   throw { response: { data: { message: 'Invalid email or password' } } };
 }
 

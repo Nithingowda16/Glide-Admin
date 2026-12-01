@@ -126,6 +126,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(inductionAdminUser);
         return;
       }
+      if (cleanEmail === 'support.admin@atharvatravels.com' && password === 'password') {
+        const supportAdminUser: User = {
+          id: 'usr_support_atharva',
+          name: 'Help Desk & Support Admin',
+          email: 'support.admin@atharvatravels.com',
+          phone: '+91 98765 43210',
+          role: 'SUPPORT',
+          isActive: true,
+          createdAt: new Date().toISOString(),
+        };
+        const token = `glide_support_token_${Date.now()}`;
+        localStorage.setItem('accessToken', token);
+        localStorage.setItem('refreshToken', `glide_support_refresh_${Date.now()}`);
+        localStorage.setItem('user', JSON.stringify(supportAdminUser));
+        setUser(supportAdminUser);
+        return;
+      }
       throw err;
     }
   }, []);
