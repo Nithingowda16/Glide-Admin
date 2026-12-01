@@ -135,9 +135,9 @@ export const Dashboard: React.FC = () => {
           loading={isLoading}
         />
         <KPICard
-          title="Active Drivers"
+          title="Active Vehicles"
           value={formatNumber(stats.activeDrivers)}
-          change="On-duty drivers"
+          change="On-duty vehicles"
           changeType="neutral"
           icon={<Users size={20} />}
           accentColor="#3b82f6"
@@ -145,10 +145,10 @@ export const Dashboard: React.FC = () => {
         />
       </div>
 
-      {/* Customer Mobility Operations Row */}
+      {/* Vendor Mobility Operations Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <KPICard
-          title="Total Registered Customers"
+          title="Total Registered Vendors"
           value={formatNumber(custMetrics.totalCustomers)}
           change={`${custMetrics.activeCustomers} currently active`}
           changeType="positive"
@@ -157,16 +157,16 @@ export const Dashboard: React.FC = () => {
           loading={isLoadingCustomerMetrics}
         />
         <KPICard
-          title="Customer Ride Bookings"
+          title="Vendor Ride Bookings"
           value={formatNumber(custMetrics.totalCustomerBookings)}
-          change="Prepaid consumer rides"
+          change="Prepaid vendor rides"
           changeType="positive"
           icon={<Route size={20} />}
           accentColor="#8b5cf6"
           loading={isLoadingCustomerMetrics}
         />
         <KPICard
-          title="Customer Direct Revenue"
+          title="Vendor Direct Revenue"
           value={formatCurrency(custMetrics.customerRevenue)}
           change="Razorpay verified collections"
           changeType="positive"
@@ -175,7 +175,7 @@ export const Dashboard: React.FC = () => {
           loading={isLoadingCustomerMetrics}
         />
         <KPICard
-          title="Customer Refunds"
+          title="Vendor Refunds"
           value={formatCurrency(custMetrics.totalRefundAmount)}
           change={`${custMetrics.totalRefunds} refunds audited`}
           changeType="neutral"
