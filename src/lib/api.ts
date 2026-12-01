@@ -100,6 +100,7 @@ export const adminApi = {
     neonAdmin.assignDriverInNeon(id, driverId),
   toggleVehicle: (id: string, isActive: boolean) =>
     neonAdmin.toggleVehicleInNeon(id, isActive),
+  deleteVehicle: (id: string) => neonAdmin.deleteVehicleInNeon(id),
 
   // Trips
   getTrips: (params?: Record<string, unknown>) =>

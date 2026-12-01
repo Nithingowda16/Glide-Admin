@@ -612,6 +612,12 @@ export async function toggleVehicleInNeon(id: string, isActive: boolean) {
   return wrap(rows[0]);
 }
 
+export async function deleteVehicleInNeon(id: string) {
+  await sql`DELETE FROM driver_vehicles WHERE vehicle_id = ${id}`;
+  await sql`DELETE FROM vehicles WHERE id = ${id}`;
+  return wrap({ success: true });
+}
+
 // =========================================================================
 // 5. TRIPS (LIVE SYNCED WITH VENDOR PORTAL)
 // =========================================================================
