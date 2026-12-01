@@ -549,7 +549,8 @@ export async function getVehiclesFromNeon(): Promise<any> {
     SELECT v.*, c.name AS company_name, d.id AS assigned_driver_id, d.name AS assigned_driver_name
     FROM vehicles v
     LEFT JOIN companies c ON v.company_id = c.id
-    LEFT JOIN drivers d ON v.driver_id = d.id
+    LEFT JOIN driver_vehicles dv ON v.id = dv.vehicle_id
+    LEFT JOIN drivers d ON dv.driver_id = d.id
     ORDER BY v.created_at DESC
   `;
   return wrapList(
