@@ -217,6 +217,26 @@ export const LiveTrips: React.FC = () => {
         </div>
       </div>
 
+      {/* Live Interactive Map View */}
+      <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs space-y-3">
+        <div className="flex items-center justify-between">
+          <p className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+            <Navigation size={14} className="text-blue-600" />
+            Live Fleet & Trip Map
+          </p>
+          <span className="text-xs text-slate-500">
+            {displayTrips.length} active {displayTrips.length === 1 ? 'trip' : 'trips'}
+          </span>
+        </div>
+        <RouteMap
+          pickup={displayTrips[0]?.pickup || 'Bengaluru'}
+          drop={displayTrips[0]?.drop || 'Kempegowda International Airport'}
+          driverName={displayTrips[0]?.driverName}
+          vehicleReg={displayTrips[0]?.vehicleReg}
+          status={displayTrips[0]?.tripStatus}
+        />
+      </div>
+
       {/* Search and Table */}
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 space-y-4">
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
