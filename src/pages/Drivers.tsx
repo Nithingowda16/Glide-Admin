@@ -139,15 +139,6 @@ export const Drivers: React.FC = () => {
       ),
     },
     {
-      key: 'company',
-      header: 'Assigned Company',
-      render: (driver) => (
-        <span className="text-xs font-medium text-slate-700">
-          {driver.companyName || driver.companyId}
-        </span>
-      ),
-    },
-    {
       key: 'vehicle',
       header: 'Active Vehicle',
       render: (driver) =>
