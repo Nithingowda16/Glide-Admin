@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Upload, Eye, FileText } from 'lucide-react';
+import { ArrowLeft, Upload, Eye, FileText, AlertTriangle } from 'lucide-react';
 import { adminApi } from '../lib/api';
 import toast from 'react-hot-toast';
 
@@ -11,7 +11,7 @@ interface DocState {
   expiry: string;
 }
 
-const DOC_TYPES = ['RC', 'Insurance', 'Permit', 'PUC', 'Fitness'] as const;
+const DOC_TYPES = ['RC', 'Insurance', 'Permit', 'PUC', 'Fitness', 'Tax'] as const;
 
 export const RegisterVehicle: React.FC = () => {
   const navigate = useNavigate();
@@ -48,7 +48,26 @@ export const RegisterVehicle: React.FC = () => {
     Permit: { fileName: '', fileUrl: '', expiry: '' },
     PUC: { fileName: '', fileUrl: '', expiry: '' },
     Fitness: { fileName: '', fileUrl: '', expiry: '' },
+    Tax: { fileName: '', fileUrl: '', expiry: '' },
   });
+
+  const expiringDocs = React.useMemo(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const alerts: { docName: string; daysLeft: number; expiry: string }[] = [];
+    DOC_TYPES.forEach((docKey) => {
+      if (docKey === 'RC') return;
+      const expiry = docs[docKey]?.expiry;
+      if (!expiry) return;
+      const expDate = new Date(expiry);
+      expDate.setHours(0, 0, 0, 0);
+      const diffDays = Math.ceil((expDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+      if (diffDays <= 30) {
+        alerts.push({ docName: docKey, daysLeft: diffDays, expiry });
+      }
+    });
+    return alerts;
+  }, [docs]);
 
   const { data: companiesData } = useQuery({
     queryKey: ['companies'],
@@ -85,6 +104,16 @@ export const RegisterVehicle: React.FC = () => {
     if (!form.registrationNo.trim()) {
       toast.error('Please enter Registered Vehicle Number');
       return;
+    }
+    if (expiringDocs.length > 0) {
+      const driverLabel = form.driverName.trim() || 'Unassigned Driver';
+      expiringDocs.forEach((item) => {
+        toast.error(
+          `${driverLabel}: ${item.docName} ${
+            item.daysLeft < 0 ? 'has expired' : `expires in ${item.daysLeft} day(s)`
+          } (${item.expiry})`
+        );
+      });
     }
     saveMutation.mutate({
       registrationNo: form.registrationNo.trim().toUpperCase(),
@@ -230,6 +259,30 @@ export const RegisterVehicle: React.FC = () => {
             <h2 className="text-base font-bold text-slate-900">Documents Upload & Expiry</h2>
           </div>
 
+          {expiringDocs.length > 0 && (
+            <div className="p-4 rounded-xl border border-amber-300 bg-amber-50 space-y-1.5">
+              <div className="flex items-center gap-2 text-amber-800 font-semibold text-sm">
+                <AlertTriangle size={16} />
+                <span>Document Expiry Notification</span>
+              </div>
+              <ul className="text-xs text-amber-900 space-y-1 pl-6 list-disc">
+                {expiringDocs.map((item) => (
+                  <li key={item.docName}>
+                    <span className="font-semibold">
+                      {form.driverName.trim() || 'Unassigned Driver'}
+                    </span>{' '}
+                    — <span className="font-semibold">{item.docName}</span>{' '}
+                    {item.daysLeft < 0
+                      ? `expired (${item.expiry})`
+                      : item.daysLeft === 0
+                        ? `expires today (${item.expiry})`
+                        : `expiring in ${item.daysLeft} day(s) (${item.expiry})`}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {DOC_TYPES.map((docKey) => {
               const doc = docs[docKey];
@@ -265,42 +318,27 @@ export const RegisterVehicle: React.FC = () => {
                     />
                   </label>
 
-                  <div>
-                    <label className="text-xs font-semibold text-slate-500 block mb-1">
-                      Expiry Date of {docKey}
-                    </label>
-                    <input
-                      type="date"
-                      value={doc.expiry}
-                      onChange={(e) =>
-                        setDocs((prev) => ({
-                          ...prev,
-                          [docKey]: { ...prev[docKey], expiry: e.target.value },
-                        }))
-                      }
-                      className="input-field"
-                    />
-                  </div>
+                  {docKey !== 'RC' && (
+                    <div>
+                      <label className="text-xs font-semibold text-slate-500 block mb-1">
+                        Expiry Date of {docKey}
+                      </label>
+                      <input
+                        type="date"
+                        value={doc.expiry}
+                        onChange={(e) =>
+                          setDocs((prev) => ({
+                            ...prev,
+                            [docKey]: { ...prev[docKey], expiry: e.target.value },
+                          }))
+                        }
+                        className="input-field"
+                      />
+                    </div>
+                  )}
                 </div>
               );
             })}
-
-            {/* Tax: Input only */}
-            <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3">
-              <span className="text-sm font-bold text-slate-800 block">Tax</span>
-              <div>
-                <label className="text-xs font-semibold text-slate-500 block mb-1">
-                  Road Tax Receipt / Valid Until
-                </label>
-                <input
-                  type="text"
-                  placeholder="Enter Tax receipt no. or validity"
-                  value={form.taxInput}
-                  onChange={(e) => setForm({ ...form, taxInput: e.target.value })}
-                  className="input-field"
-                />
-              </div>
-            </div>
           </div>
         </div>
 
