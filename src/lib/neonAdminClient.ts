@@ -521,9 +521,23 @@ export async function createDriverInNeon(data: Record<string, any>) {
     const companyRows = await sql`SELECT id FROM companies ORDER BY created_at ASC LIMIT 1`;
     companyId = companyRows[0]?.id ?? null;
   }
+
+  let userId: string | null = null;
+  const existingUser = await sql`SELECT id FROM users WHERE phone = ${data.phone} LIMIT 1`;
+  if (existingUser[0]?.id) {
+    userId = existingUser[0].id;
+  } else {
+    const newUser = await sql`
+      INSERT INTO users (name, phone, role, is_active)
+      VALUES (${data.name}, ${data.phone}, 'DRIVER', true)
+      RETURNING id
+    `;
+    userId = newUser[0]?.id ?? null;
+  }
+
   const rows = await sql`
-    INSERT INTO drivers (company_id, name, phone, license_no, is_active)
-    VALUES (${companyId}, ${data.name}, ${data.phone}, ${data.licenseNo || 'DL-KA-01'}, true)
+    INSERT INTO drivers (user_id, company_id, name, phone, license_no, is_active)
+    VALUES (${userId}, ${companyId}, ${data.name}, ${data.phone}, ${data.licenseNo || 'DL-KA-01'}, true)
     RETURNING *
   `;
   return wrap(rows[0]);
