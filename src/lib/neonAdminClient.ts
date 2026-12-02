@@ -637,9 +637,14 @@ export async function updateVehicleInNeon(id: string, data: Record<string, any>)
 }
 
 export async function assignDriverInNeon(id: string, driverId: string) {
-  const rows = await sql`
-    UPDATE vehicles SET driver_id = ${driverId} WHERE id = ${id} RETURNING *
-  `;
+  await sql`DELETE FROM driver_vehicles WHERE vehicle_id = ${id}`;
+  if (driverId) {
+    await sql`
+      INSERT INTO driver_vehicles (driver_id, vehicle_id)
+      VALUES (${driverId}, ${id})
+    `;
+  }
+  const rows = await sql`SELECT * FROM vehicles WHERE id = ${id} LIMIT 1`;
   return wrap(rows[0]);
 }
 
