@@ -29,27 +29,43 @@ export const RegisterVehicle: React.FC = () => {
   } } | null)?.vehicle;
   const isEdit = Boolean(editVehicle?.id);
 
+  const storageKey = editVehicle?.registrationNo
+    ? `vehicle_docs_${editVehicle.registrationNo.toUpperCase()}`
+    : '';
+
+  const savedData = React.useMemo(() => {
+    if (!storageKey) return null;
+    try {
+      const raw = localStorage.getItem(storageKey);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }, [storageKey]);
+
   const [form, setForm] = useState({
     registrationNo: editVehicle?.registrationNo || '',
-    manufactureYear: '',
-    registerYear: '',
+    manufactureYear: savedData?.form?.manufactureYear || '',
+    registerYear: savedData?.form?.registerYear || '',
     type: editVehicle?.type || 'Sedan',
     seatingCapacity: editVehicle?.capacity ? String(editVehicle.capacity) : '4',
     model: editVehicle?.model || '',
-    driverName: editVehicle?.driver?.name || '',
-    driverPhone: editVehicle?.driver?.phone || '',
+    driverName: savedData?.form?.driverName || editVehicle?.driver?.name || '',
+    driverPhone: savedData?.form?.driverPhone || editVehicle?.driver?.phone || '',
     companyId: editVehicle?.company?.id || editVehicle?.companyId || '',
     taxInput: '',
   });
 
-  const [docs, setDocs] = useState<Record<string, DocState>>({
-    RC: { fileName: '', fileUrl: '', expiry: '' },
-    Insurance: { fileName: '', fileUrl: '', expiry: '' },
-    Permit: { fileName: '', fileUrl: '', expiry: '' },
-    PUC: { fileName: '', fileUrl: '', expiry: '' },
-    Fitness: { fileName: '', fileUrl: '', expiry: '' },
-    Tax: { fileName: '', fileUrl: '', expiry: '' },
-  });
+  const [docs, setDocs] = useState<Record<string, DocState>>(
+    savedData?.docs || {
+      RC: { fileName: '', fileUrl: '', expiry: '' },
+      Insurance: { fileName: '', fileUrl: '', expiry: '' },
+      Permit: { fileName: '', fileUrl: '', expiry: '' },
+      PUC: { fileName: '', fileUrl: '', expiry: '' },
+      Fitness: { fileName: '', fileUrl: '', expiry: '' },
+      Tax: { fileName: '', fileUrl: '', expiry: '' },
+    }
+  );
 
   const expiringDocs = React.useMemo(() => {
     const today = new Date();
@@ -92,11 +108,15 @@ export const RegisterVehicle: React.FC = () => {
 
   const handleFileChange = (key: string, file?: File) => {
     if (!file) return;
-    const url = URL.createObjectURL(file);
-    setDocs((prev) => ({
-      ...prev,
-      [key]: { ...prev[key], fileName: file.name, fileUrl: url },
-    }));
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+      setDocs((prev) => ({
+        ...prev,
+        [key]: { ...prev[key], fileName: file.name, fileUrl: dataUrl },
+      }));
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -114,6 +134,22 @@ export const RegisterVehicle: React.FC = () => {
           } (${item.expiry})`
         );
       });
+    }
+    try {
+      localStorage.setItem(
+        `vehicle_docs_${form.registrationNo.trim().toUpperCase()}`,
+        JSON.stringify({
+          form: {
+            manufactureYear: form.manufactureYear,
+            registerYear: form.registerYear,
+            driverName: form.driverName,
+            driverPhone: form.driverPhone,
+          },
+          docs,
+        })
+      );
+    } catch {
+      toast.error('Document size too large to store locally');
     }
     saveMutation.mutate({
       registrationNo: form.registrationNo.trim().toUpperCase(),

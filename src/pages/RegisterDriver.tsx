@@ -40,30 +40,48 @@ export const RegisterDriver: React.FC = () => {
   )?.driver;
   const isEdit = Boolean(editDriver?.id);
 
+  const storageKey = editDriver?.phone
+    ? `driver_docs_${editDriver.phone.trim()}`
+    : editDriver?.id
+      ? `driver_docs_${editDriver.id}`
+      : '';
+
+  const savedData = useMemo(() => {
+    if (!storageKey) return null;
+    try {
+      const raw = localStorage.getItem(storageKey);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }, [storageKey]);
+
   const [form, setForm] = useState({
     name: editDriver?.name || '',
     phone: editDriver?.phone || '',
     licenseNo: editDriver?.licenseNo || '',
-    badgeNumber: '',
-    aadharNumber: '',
-    panNumber: '',
-    dob: '',
-    address: '',
-    joiningDate: '',
-    imeiNumber: '',
+    badgeNumber: savedData?.form?.badgeNumber || '',
+    aadharNumber: savedData?.form?.aadharNumber || '',
+    panNumber: savedData?.form?.panNumber || '',
+    dob: savedData?.form?.dob || '',
+    address: savedData?.form?.address || '',
+    joiningDate: savedData?.form?.joiningDate || '',
+    imeiNumber: savedData?.form?.imeiNumber || '',
     companyId: editDriver?.company?.id || editDriver?.companyId || '',
   });
 
-  const [docs, setDocs] = useState<Record<string, DocState>>({
-    DL: { fileName: '', fileUrl: '', expiry: '' },
-    Aadhar: { fileName: '', fileUrl: '', expiry: '' },
-    'PAN Card': { fileName: '', fileUrl: '', expiry: '' },
-    'Address Proof': { fileName: '', fileUrl: '', expiry: '' },
-    'Medical Certificate': { fileName: '', fileUrl: '', expiry: '' },
-    'Police Verification': { fileName: '', fileUrl: '', expiry: '' },
-    'Background Verification': { fileName: '', fileUrl: '', expiry: '' },
-    'Driver Photo': { fileName: '', fileUrl: '', expiry: '' },
-  });
+  const [docs, setDocs] = useState<Record<string, DocState>>(
+    savedData?.docs || {
+      DL: { fileName: '', fileUrl: '', expiry: '' },
+      Aadhar: { fileName: '', fileUrl: '', expiry: '' },
+      'PAN Card': { fileName: '', fileUrl: '', expiry: '' },
+      'Address Proof': { fileName: '', fileUrl: '', expiry: '' },
+      'Medical Certificate': { fileName: '', fileUrl: '', expiry: '' },
+      'Police Verification': { fileName: '', fileUrl: '', expiry: '' },
+      'Background Verification': { fileName: '', fileUrl: '', expiry: '' },
+      'Driver Photo': { fileName: '', fileUrl: '', expiry: '' },
+    }
+  );
 
   const expiringDocs = useMemo(() => {
     const today = new Date();
@@ -109,11 +127,15 @@ export const RegisterDriver: React.FC = () => {
 
   const handleFileChange = (key: string, file?: File) => {
     if (!file) return;
-    const url = URL.createObjectURL(file);
-    setDocs((prev) => ({
-      ...prev,
-      [key]: { ...prev[key], fileName: file.name, fileUrl: url },
-    }));
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+      setDocs((prev) => ({
+        ...prev,
+        [key]: { ...prev[key], fileName: file.name, fileUrl: dataUrl },
+      }));
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -131,6 +153,32 @@ export const RegisterDriver: React.FC = () => {
           } (${item.expiry})`
         );
       });
+    }
+    try {
+      const key = form.phone.trim()
+        ? `driver_docs_${form.phone.trim()}`
+        : editDriver?.id
+          ? `driver_docs_${editDriver.id}`
+          : '';
+      if (key) {
+        localStorage.setItem(
+          key,
+          JSON.stringify({
+            form: {
+              badgeNumber: form.badgeNumber,
+              aadharNumber: form.aadharNumber,
+              panNumber: form.panNumber,
+              dob: form.dob,
+              address: form.address,
+              joiningDate: form.joiningDate,
+              imeiNumber: form.imeiNumber,
+            },
+            docs,
+          })
+        );
+      }
+    } catch {
+      toast.error('Document size too large to store locally');
     }
     saveMutation.mutate({
       name: form.name.trim(),
