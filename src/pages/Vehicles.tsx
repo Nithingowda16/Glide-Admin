@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { adminApi } from '../lib/api';
 import { DataTable, Column } from '../components/ui/DataTable';
@@ -11,6 +12,7 @@ import { Plus, Car, UserCheck, Edit, Check, Ban, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export const Vehicles: React.FC = () => {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -237,10 +239,7 @@ export const Vehicles: React.FC = () => {
           </p>
         </div>
         <button
-          onClick={() => {
-            resetForm();
-            setIsAddOpen(true);
-          }}
+          onClick={() => navigate('/vehicles/register')}
           className="btn-primary"
         >
           <Plus size={16} />

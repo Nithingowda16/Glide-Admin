@@ -1,0 +1,309 @@
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, Upload, Eye, FileText } from 'lucide-react';
+import { adminApi } from '../lib/api';
+import toast from 'react-hot-toast';
+
+interface DocState {
+  fileName: string;
+  fileUrl: string;
+  expiry: string;
+}
+
+const DOC_TYPES = ['RC', 'Insurance', 'Permit', 'PUC', 'Fitness'] as const;
+
+export const RegisterVehicle: React.FC = () => {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  const [form, setForm] = useState({
+    registrationNo: '',
+    manufactureYear: '',
+    registerYear: '',
+    type: 'Sedan',
+    seatingCapacity: '4',
+    model: '',
+    driverName: '',
+    driverPhone: '',
+    companyId: '',
+    taxInput: '',
+  });
+
+  const [docs, setDocs] = useState<Record<string, DocState>>({
+    RC: { fileName: '', fileUrl: '', expiry: '' },
+    Insurance: { fileName: '', fileUrl: '', expiry: '' },
+    Permit: { fileName: '', fileUrl: '', expiry: '' },
+    PUC: { fileName: '', fileUrl: '', expiry: '' },
+    Fitness: { fileName: '', fileUrl: '', expiry: '' },
+  });
+
+  const { data: companiesData } = useQuery({
+    queryKey: ['companies'],
+    queryFn: () => adminApi.getCompanies({ limit: 100 }),
+  });
+  const companies = companiesData?.data?.data || [];
+
+  const createMutation = useMutation({
+    mutationFn: (payload: Record<string, unknown>) => adminApi.createVehicle(payload),
+    onSuccess: () => {
+      toast.success('Vehicle registered successfully');
+      queryClient.invalidateQueries({ queryKey: ['vehicles'] });
+      navigate('/vehicles');
+    },
+    onError: () => {
+      toast.error('Failed to register vehicle');
+    },
+  });
+
+  const handleFileChange = (key: string, file?: File) => {
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    setDocs((prev) => ({
+      ...prev,
+      [key]: { ...prev[key], fileName: file.name, fileUrl: url },
+    }));
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.registrationNo.trim()) {
+      toast.error('Please enter Registered Vehicle Number');
+      return;
+    }
+    createMutation.mutate({
+      registrationNo: form.registrationNo.trim().toUpperCase(),
+      type: form.type,
+      model: form.model || `${form.type} (${form.manufactureYear || '2024'})`,
+      capacity: parseInt(form.seatingCapacity, 10) || 4,
+      companyId: form.companyId || companies[0]?.id || undefined,
+    });
+  };
+
+  return (
+    <div className="space-y-6 max-w-5xl">
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={() => navigate('/vehicles')}
+          className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600"
+        >
+          <ArrowLeft size={18} />
+        </button>
+        <div>
+          <h1 className="page-title">Register Vehicle</h1>
+          <p className="text-slate-500 text-sm mt-0.5">
+            Complete vehicle, driver, and compliance document registration
+          </p>
+        </div>
+      </div>
+
+      <form onSubmit={handleSubmit} className="space-y-6">
+        {/* Section 1: Vehicle & Driver Information */}
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-6 space-y-4">
+          <h2 className="text-base font-bold text-slate-900">Vehicle & Driver Details</h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label className="label">Registered Vehicle Number *</label>
+              <input
+                type="text"
+                required
+                placeholder="e.g. KA 01 AB 1234"
+                value={form.registrationNo}
+                onChange={(e) => setForm({ ...form, registrationNo: e.target.value })}
+                className="input-field"
+              />
+            </div>
+            <div>
+              <label className="label">Manufacture Year</label>
+              <input
+                type="number"
+                placeholder="e.g. 2023"
+                value={form.manufactureYear}
+                onChange={(e) => setForm({ ...form, manufactureYear: e.target.value })}
+                className="input-field"
+              />
+            </div>
+            <div>
+              <label className="label">Register Year</label>
+              <input
+                type="number"
+                placeholder="e.g. 2024"
+                value={form.registerYear}
+                onChange={(e) => setForm({ ...form, registerYear: e.target.value })}
+                className="input-field"
+              />
+            </div>
+            <div>
+              <label className="label">Vehicle Type</label>
+              <select
+                value={form.type}
+                onChange={(e) => setForm({ ...form, type: e.target.value })}
+                className="input-field"
+              >
+                <option value="Sedan">Sedan</option>
+                <option value="SUV">SUV</option>
+                <option value="Hatchback">Hatchback</option>
+                <option value="Tempo Traveller">Tempo Traveller</option>
+                <option value="Bus">Bus</option>
+              </select>
+            </div>
+            <div>
+              <label className="label">Seating Capacity</label>
+              <input
+                type="number"
+                min={1}
+                value={form.seatingCapacity}
+                onChange={(e) => setForm({ ...form, seatingCapacity: e.target.value })}
+                className="input-field"
+              />
+            </div>
+            <div>
+              <label className="label">Make & Model</label>
+              <input
+                type="text"
+                placeholder="e.g. Toyota Etios"
+                value={form.model}
+                onChange={(e) => setForm({ ...form, model: e.target.value })}
+                className="input-field"
+              />
+            </div>
+            <div>
+              <label className="label">Driver Name</label>
+              <input
+                type="text"
+                placeholder="Enter driver name"
+                value={form.driverName}
+                onChange={(e) => setForm({ ...form, driverName: e.target.value })}
+                className="input-field"
+              />
+            </div>
+            <div>
+              <label className="label">Driver Contact Number</label>
+              <input
+                type="tel"
+                placeholder="+91 98765 43210"
+                value={form.driverPhone}
+                onChange={(e) => setForm({ ...form, driverPhone: e.target.value })}
+                className="input-field"
+              />
+            </div>
+            <div>
+              <label className="label">Owner Partner / Company</label>
+              <select
+                value={form.companyId}
+                onChange={(e) => setForm({ ...form, companyId: e.target.value })}
+                className="input-field"
+              >
+                <option value="">Select Company...</option>
+                {companies.map((c: any) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </div>
+
+        {/* Section 2: Documents Upload & Expiry */}
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-6 space-y-5">
+          <div className="flex items-center gap-2">
+            <FileText size={18} className="text-blue-600" />
+            <h2 className="text-base font-bold text-slate-900">Documents Upload & Expiry</h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {DOC_TYPES.map((docKey) => {
+              const doc = docs[docKey];
+              return (
+                <div
+                  key={docKey}
+                  className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-bold text-slate-800">{docKey}</span>
+                    {doc.fileUrl && (
+                      <a
+                        href={doc.fileUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline"
+                      >
+                        <Eye size={14} />
+                        View uploaded document
+                      </a>
+                    )}
+                  </div>
+
+                  <label className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border border-dashed border-slate-300 bg-white cursor-pointer hover:bg-slate-50 text-xs font-medium text-slate-600">
+                    <Upload size={14} className="text-blue-600" />
+                    <span className="truncate">
+                      {doc.fileName ? doc.fileName : `Upload ${docKey} Document`}
+                    </span>
+                    <input
+                      type="file"
+                      className="hidden"
+                      onChange={(e) => handleFileChange(docKey, e.target.files?.[0])}
+                    />
+                  </label>
+
+                  <div>
+                    <label className="text-xs font-semibold text-slate-500 block mb-1">
+                      Expiry Date of {docKey}
+                    </label>
+                    <input
+                      type="date"
+                      value={doc.expiry}
+                      onChange={(e) =>
+                        setDocs((prev) => ({
+                          ...prev,
+                          [docKey]: { ...prev[docKey], expiry: e.target.value },
+                        }))
+                      }
+                      className="input-field"
+                    />
+                  </div>
+                </div>
+              );
+            })}
+
+            {/* Tax: Input only */}
+            <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3">
+              <span className="text-sm font-bold text-slate-800 block">Tax</span>
+              <div>
+                <label className="text-xs font-semibold text-slate-500 block mb-1">
+                  Road Tax Receipt / Valid Until
+                </label>
+                <input
+                  type="text"
+                  placeholder="Enter Tax receipt no. or validity"
+                  value={form.taxInput}
+                  onChange={(e) => setForm({ ...form, taxInput: e.target.value })}
+                  className="input-field"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-end gap-3">
+          <button
+            type="button"
+            onClick={() => navigate('/vehicles')}
+            className="btn-secondary"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={createMutation.isPending}
+            className="btn-primary"
+          >
+            {createMutation.isPending ? 'Registering...' : 'Register Vehicle'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+};
