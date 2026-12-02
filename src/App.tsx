@@ -14,6 +14,7 @@ import { Companies } from './pages/Companies';
 import { Drivers } from './pages/Drivers';
 import { Vehicles } from './pages/Vehicles';
 import { RegisterVehicle } from './pages/RegisterVehicle';
+import { RegisterDriver } from './pages/RegisterDriver';
 import { Trips } from './pages/Trips';
 import { LiveTrips } from './pages/LiveTrips';
 import { Payments } from './pages/Payments';
@@ -90,6 +91,7 @@ export const App: React.FC = () => {
             <Route path="customers" element={<RoleRoute path="/customers"><Customers /></RoleRoute>} />
             <Route path="vehicles" element={<RoleRoute path="/vehicles"><Vehicles /></RoleRoute>} />
             <Route path="vehicles/register" element={<RoleRoute path="/vehicles/register"><RegisterVehicle /></RoleRoute>} />
+            <Route path="drivers/register" element={<RoleRoute path="/drivers/register"><RegisterDriver /></RoleRoute>} />
             <Route path="driver-induction" element={<RoleRoute path="/driver-induction"><Drivers /></RoleRoute>} />
             <Route path="vehicle-induction" element={<RoleRoute path="/vehicle-induction"><Vehicles /></RoleRoute>} />
             <Route path="payments" element={<RoleRoute path="/payments"><Payments /></RoleRoute>} />

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { adminApi } from '../lib/api';
 import { DataTable, Column } from '../components/ui/DataTable';
@@ -13,6 +14,7 @@ import { Plus, Users, Phone, Award, Car, Check, Ban, Eye, Edit } from 'lucide-re
 import toast from 'react-hot-toast';
 
 export const Drivers: React.FC = () => {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -183,7 +185,7 @@ export const Drivers: React.FC = () => {
             <Eye size={16} />
           </button>
           <button
-            onClick={() => handleOpenEdit(driver)}
+            onClick={() => navigate('/drivers/register', { state: { driver } })}
             className="p-1.5 rounded hover:bg-slate-100 text-slate-500 hover:text-amber-600"
             title="Edit Driver"
           >
@@ -213,10 +215,7 @@ export const Drivers: React.FC = () => {
           </p>
         </div>
         <button
-          onClick={() => {
-            resetForm();
-            setIsAddOpen(true);
-          }}
+          onClick={() => navigate('/drivers/register')}
           className="btn-primary"
         >
           <Plus size={16} />
