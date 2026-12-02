@@ -486,10 +486,13 @@ export async function deleteCompanyInNeon(id: string) {
 export async function getDriversFromNeon(): Promise<any> {
   const rows = await sql`
     SELECT d.*, c.name AS company_name,
+      v.id AS vehicle_id, v.registration_no AS vehicle_reg, v.model AS vehicle_model,
       (SELECT count(*)::int FROM trips t WHERE t.driver_id = d.id AND t.trip_status::text IN ('COMPLETED', 'TRIP_COMPLETED')) AS trips_completed,
       coalesce((SELECT sum(t.driver_payable::numeric)::float FROM trips t WHERE t.driver_id = d.id), 0) AS earnings
     FROM drivers d
     LEFT JOIN companies c ON d.company_id = c.id
+    LEFT JOIN driver_vehicles dv ON d.id = dv.driver_id
+    LEFT JOIN vehicles v ON dv.vehicle_id = v.id
     ORDER BY d.created_at DESC
   `;
   return wrapList(
@@ -501,6 +504,9 @@ export async function getDriversFromNeon(): Promise<any> {
       name: d.name,
       phone: d.phone,
       licenseNo: d.license_no,
+      vehicle: d.vehicle_id
+        ? { id: d.vehicle_id, registrationNo: d.vehicle_reg, model: d.vehicle_model }
+        : undefined,
       isActive: d.is_active,
       createdAt: d.created_at,
       updatedAt: d.updated_at,
