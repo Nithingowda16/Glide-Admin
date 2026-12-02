@@ -523,26 +523,37 @@ export async function createDriverInNeon(data: Record<string, any>) {
   }
 
   let userId: string | null = null;
+  let createdNewUser = false;
   const existingUser = await sql`SELECT id FROM users WHERE phone = ${data.phone} LIMIT 1`;
   if (existingUser[0]?.id) {
     userId = existingUser[0].id;
   } else {
     const cleanPhone = String(data.phone || '').replace(/\D/g, '') || Date.now().toString();
     const driverEmail = `driver_${cleanPhone}@glide.local`;
+    const randomSecret = `${cleanPhone}_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+    const passwordHash = bcrypt.hashSync(randomSecret, 10);
     const newUser = await sql`
       INSERT INTO users (email, phone, password_hash, role, is_active)
-      VALUES (${driverEmail}, ${data.phone}, 'otp_auth_placeholder', 'DRIVER', true)
+      VALUES (${driverEmail}, ${data.phone}, ${passwordHash}, 'DRIVER', true)
       RETURNING id
     `;
     userId = newUser[0]?.id ?? null;
+    createdNewUser = Boolean(userId);
   }
 
-  const rows = await sql`
-    INSERT INTO drivers (user_id, company_id, name, phone, license_no, is_active)
-    VALUES (${userId}, ${companyId}, ${data.name}, ${data.phone}, ${data.licenseNo || 'DL-KA-01'}, true)
-    RETURNING *
-  `;
-  return wrap(rows[0]);
+  try {
+    const rows = await sql`
+      INSERT INTO drivers (user_id, company_id, name, phone, license_no, is_active)
+      VALUES (${userId}, ${companyId}, ${data.name}, ${data.phone}, ${data.licenseNo || 'DL-KA-01'}, true)
+      RETURNING *
+    `;
+    return wrap(rows[0]);
+  } catch (err) {
+    if (createdNewUser && userId) {
+      await sql`DELETE FROM users WHERE id = ${userId}`.catch(() => {});
+    }
+    throw err;
+  }
 }
 
 export async function updateDriverInNeon(id: string, data: Record<string, any>) {
