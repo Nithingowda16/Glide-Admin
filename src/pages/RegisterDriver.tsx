@@ -304,7 +304,7 @@ export const RegisterDriver: React.FC = () => {
                 className="input-field"
               />
             </div>
-            <div className="md:col-span-2">
+            <div className="md:col-span-3">
               <label className="label">Address</label>
               <input
                 type="text"
@@ -313,22 +313,6 @@ export const RegisterDriver: React.FC = () => {
                 onChange={(e) => setForm({ ...form, address: e.target.value })}
                 className="input-field"
               />
-            </div>
-            <div>
-              <label className="label">Owner Partner / Company *</label>
-              <select
-                required
-                value={form.companyId}
-                onChange={(e) => setForm({ ...form, companyId: e.target.value })}
-                className="input-field"
-              >
-                <option value="">Select Company...</option>
-                {companies.map((c: { id: string; name: string; code?: string }) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} {c.code ? `(${c.code})` : ''}
-                  </option>
-                ))}
-              </select>
             </div>
           </div>
         </div>
