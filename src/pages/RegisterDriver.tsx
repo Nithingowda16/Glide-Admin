@@ -119,7 +119,9 @@ export const RegisterDriver: React.FC = () => {
     },
     onError: (err: unknown) => {
       const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        (err as { response?: { data?: { message?: string } }; message?: string })?.response?.data
+          ?.message ||
+        (err as { message?: string })?.message ||
         (isEdit ? 'Failed to update driver' : 'Failed to register driver');
       toast.error(msg);
     },
