@@ -576,6 +576,12 @@ export async function toggleDriverInNeon(id: string, isActive: boolean) {
   return wrap(rows[0]);
 }
 
+export async function deleteDriverInNeon(id: string) {
+  await sql`DELETE FROM driver_vehicles WHERE driver_id = ${id}`.catch(() => {});
+  await sql`DELETE FROM drivers WHERE id = ${id}`;
+  return wrap({ success: true });
+}
+
 export async function getVehiclesFromNeon(): Promise<any> {
   const rows = await sql`
     SELECT v.*, c.name AS company_name, d.id AS assigned_driver_id, d.name AS assigned_driver_name

@@ -10,7 +10,7 @@ import { Drawer } from '../components/ui/Drawer';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { formatCurrency, formatDate } from '../lib/utils';
 import { Driver } from '../types';
-import { Plus, Users, Phone, Award, Car, Check, Ban, Eye, Edit } from 'lucide-react';
+import { Plus, Users, Phone, Award, Car, Check, Ban, Eye, Edit, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export const Drivers: React.FC = () => {
@@ -25,6 +25,7 @@ export const Drivers: React.FC = () => {
   const [editDriver, setEditDriver] = useState<Driver | null>(null);
   const [detailDriver, setDetailDriver] = useState<Driver | null>(null);
   const [toggleTarget, setToggleTarget] = useState<Driver | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Driver | null>(null);
 
   const [formData, setFormData] = useState({
     name: '',
@@ -81,6 +82,19 @@ export const Drivers: React.FC = () => {
       toast.success('Driver status updated');
       queryClient.invalidateQueries({ queryKey: ['drivers'] });
       setToggleTarget(null);
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => adminApi.deleteDriver(id),
+    onSuccess: () => {
+      toast.success('Driver deleted');
+      queryClient.invalidateQueries({ queryKey: ['drivers'] });
+      setDeleteTarget(null);
+    },
+    onError: (err: unknown) => {
+      const msg = (err as { message?: string })?.message || 'Failed to delete driver';
+      toast.error(msg);
     },
   });
 
@@ -199,6 +213,13 @@ export const Drivers: React.FC = () => {
             title={driver.isActive ? 'Deactivate' : 'Activate'}
           >
             {driver.isActive ? <Ban size={16} /> : <Check size={16} />}
+          </button>
+          <button
+            onClick={() => setDeleteTarget(driver)}
+            className="p-1.5 rounded hover:bg-slate-100 text-slate-400 hover:text-red-600"
+            title="Delete Driver"
+          >
+            <Trash2 size={16} />
           </button>
         </div>
       ),
@@ -462,6 +483,20 @@ export const Drivers: React.FC = () => {
         } ${toggleTarget?.name}?`}
         variant={toggleTarget?.isActive ? 'danger' : 'info'}
         loading={toggleMutation.isPending}
+      />
+
+      <ConfirmDialog
+        isOpen={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          if (deleteTarget) {
+            deleteMutation.mutate(deleteTarget.id);
+          }
+        }}
+        title="Delete Driver"
+        message={`Are you sure you want to permanently delete ${deleteTarget?.name}?`}
+        variant="danger"
+        loading={deleteMutation.isPending}
       />
     </div>
   );
