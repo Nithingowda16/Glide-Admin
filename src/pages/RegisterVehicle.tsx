@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Upload, Eye, FileText } from 'lucide-react';
 import { adminApi } from '../lib/api';
@@ -15,18 +15,30 @@ const DOC_TYPES = ['RC', 'Insurance', 'Permit', 'PUC', 'Fitness'] as const;
 
 export const RegisterVehicle: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
+  const editVehicle = (location.state as { vehicle?: {
+    id: string;
+    registrationNo?: string;
+    type?: string;
+    capacity?: number;
+    model?: string;
+    company?: { id: string };
+    companyId?: string;
+    driver?: { name?: string; phone?: string };
+  } } | null)?.vehicle;
+  const isEdit = Boolean(editVehicle?.id);
 
   const [form, setForm] = useState({
-    registrationNo: '',
+    registrationNo: editVehicle?.registrationNo || '',
     manufactureYear: '',
     registerYear: '',
-    type: 'Sedan',
-    seatingCapacity: '4',
-    model: '',
-    driverName: '',
-    driverPhone: '',
-    companyId: '',
+    type: editVehicle?.type || 'Sedan',
+    seatingCapacity: editVehicle?.capacity ? String(editVehicle.capacity) : '4',
+    model: editVehicle?.model || '',
+    driverName: editVehicle?.driver?.name || '',
+    driverPhone: editVehicle?.driver?.phone || '',
+    companyId: editVehicle?.company?.id || editVehicle?.companyId || '',
     taxInput: '',
   });
 
@@ -44,15 +56,18 @@ export const RegisterVehicle: React.FC = () => {
   });
   const companies = companiesData?.data?.data || [];
 
-  const createMutation = useMutation({
-    mutationFn: (payload: Record<string, unknown>) => adminApi.createVehicle(payload),
+  const saveMutation = useMutation({
+    mutationFn: (payload: Record<string, unknown>) =>
+      isEdit && editVehicle
+        ? adminApi.updateVehicle(editVehicle.id, payload)
+        : adminApi.createVehicle(payload),
     onSuccess: () => {
-      toast.success('Vehicle registered successfully');
+      toast.success(isEdit ? 'Vehicle updated successfully' : 'Vehicle registered successfully');
       queryClient.invalidateQueries({ queryKey: ['vehicles'] });
       navigate('/vehicles');
     },
     onError: () => {
-      toast.error('Failed to register vehicle');
+      toast.error(isEdit ? 'Failed to update vehicle' : 'Failed to register vehicle');
     },
   });
 
@@ -71,7 +86,7 @@ export const RegisterVehicle: React.FC = () => {
       toast.error('Please enter Registered Vehicle Number');
       return;
     }
-    createMutation.mutate({
+    saveMutation.mutate({
       registrationNo: form.registrationNo.trim().toUpperCase(),
       type: form.type,
       model: form.model || `${form.type} (${form.manufactureYear || '2024'})`,
@@ -91,9 +106,11 @@ export const RegisterVehicle: React.FC = () => {
           <ArrowLeft size={18} />
         </button>
         <div>
-          <h1 className="page-title">Register Vehicle</h1>
+          <h1 className="page-title">{isEdit ? 'Edit Vehicle' : 'Register Vehicle'}</h1>
           <p className="text-slate-500 text-sm mt-0.5">
-            Complete vehicle, driver, and compliance document registration
+            {isEdit
+              ? 'Update vehicle, driver, and compliance document details'
+              : 'Complete vehicle, driver, and compliance document registration'}
           </p>
         </div>
       </div>
@@ -297,10 +314,16 @@ export const RegisterVehicle: React.FC = () => {
           </button>
           <button
             type="submit"
-            disabled={createMutation.isPending}
+            disabled={saveMutation.isPending}
             className="btn-primary"
           >
-            {createMutation.isPending ? 'Registering...' : 'Register Vehicle'}
+            {saveMutation.isPending
+              ? isEdit
+                ? 'Updating...'
+                : 'Registering...'
+              : isEdit
+                ? 'Update Vehicle'
+                : 'Register Vehicle'}
           </button>
         </div>
       </form>
