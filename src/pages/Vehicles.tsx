@@ -160,15 +160,6 @@ export const Vehicles: React.FC = () => {
       render: (v) => <span className="font-medium text-slate-700">{v.capacity} Seater</span>,
     },
     {
-      key: 'company',
-      header: 'Company',
-      render: (v) => (
-        <span className="text-xs text-slate-700 font-medium">
-          {v.companyName || v.companyId}
-        </span>
-      ),
-    },
-    {
       key: 'driver',
       header: 'Assigned Driver',
       render: (v) =>

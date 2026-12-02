@@ -270,21 +270,6 @@ export const RegisterVehicle: React.FC = () => {
                 className="input-field"
               />
             </div>
-            <div>
-              <label className="label">Owner Partner / Company</label>
-              <select
-                value={form.companyId}
-                onChange={(e) => setForm({ ...form, companyId: e.target.value })}
-                className="input-field"
-              >
-                <option value="">Select Company...</option>
-                {companies.map((c: any) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
           </div>
         </div>
 
