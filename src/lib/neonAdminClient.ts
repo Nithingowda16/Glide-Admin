@@ -527,9 +527,11 @@ export async function createDriverInNeon(data: Record<string, any>) {
   if (existingUser[0]?.id) {
     userId = existingUser[0].id;
   } else {
+    const cleanPhone = String(data.phone || '').replace(/\D/g, '') || Date.now().toString();
+    const driverEmail = `driver_${cleanPhone}@glide.local`;
     const newUser = await sql`
-      INSERT INTO users (phone, role, is_active)
-      VALUES (${data.phone}, 'DRIVER', true)
+      INSERT INTO users (email, phone, role, is_active)
+      VALUES (${driverEmail}, ${data.phone}, 'DRIVER', true)
       RETURNING id
     `;
     userId = newUser[0]?.id ?? null;
