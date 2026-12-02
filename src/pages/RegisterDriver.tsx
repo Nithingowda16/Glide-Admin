@@ -99,8 +99,11 @@ export const RegisterDriver: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['drivers'] });
       navigate('/drivers');
     },
-    onError: () => {
-      toast.error(isEdit ? 'Failed to update driver' : 'Failed to register driver');
+    onError: (err: unknown) => {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        (isEdit ? 'Failed to update driver' : 'Failed to register driver');
+      toast.error(msg);
     },
   });
 
@@ -174,9 +177,10 @@ export const RegisterDriver: React.FC = () => {
               />
             </div>
             <div>
-              <label className="label">Phone Number</label>
+              <label className="label">Phone Number *</label>
               <input
                 type="tel"
+                required
                 placeholder="e.g. +91 9876543210"
                 value={form.phone}
                 onChange={(e) => setForm({ ...form, phone: e.target.value })}
@@ -184,9 +188,10 @@ export const RegisterDriver: React.FC = () => {
               />
             </div>
             <div>
-              <label className="label">DL Number</label>
+              <label className="label">DL Number *</label>
               <input
                 type="text"
+                required
                 placeholder="e.g. KA0120200012345"
                 value={form.licenseNo}
                 onChange={(e) => setForm({ ...form, licenseNo: e.target.value })}
@@ -262,8 +267,9 @@ export const RegisterDriver: React.FC = () => {
               />
             </div>
             <div>
-              <label className="label">Owner Partner / Company</label>
+              <label className="label">Owner Partner / Company *</label>
               <select
+                required
                 value={form.companyId}
                 onChange={(e) => setForm({ ...form, companyId: e.target.value })}
                 className="input-field"
