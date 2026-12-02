@@ -516,9 +516,14 @@ export async function getDriverFromNeon(id: string) {
 }
 
 export async function createDriverInNeon(data: Record<string, any>) {
+  let companyId = data.companyId;
+  if (!companyId) {
+    const companyRows = await sql`SELECT id FROM companies ORDER BY created_at ASC LIMIT 1`;
+    companyId = companyRows[0]?.id ?? null;
+  }
   const rows = await sql`
     INSERT INTO drivers (company_id, name, phone, license_no, is_active)
-    VALUES (${data.companyId}, ${data.name}, ${data.phone}, ${data.licenseNo || 'DL-KA-01'}, true)
+    VALUES (${companyId}, ${data.name}, ${data.phone}, ${data.licenseNo || 'DL-KA-01'}, true)
     RETURNING *
   `;
   return wrap(rows[0]);
