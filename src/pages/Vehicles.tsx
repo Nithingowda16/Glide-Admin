@@ -393,7 +393,7 @@ export const Vehicles: React.FC = () => {
               disabled={assignDriverMutation.isPending}
               className="btn-primary"
             >
-              Confirm Assignment
+              Link
             </button>
           </>
         }
