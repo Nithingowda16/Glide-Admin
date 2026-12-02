@@ -528,8 +528,8 @@ export async function createDriverInNeon(data: Record<string, any>) {
     userId = existingUser[0].id;
   } else {
     const newUser = await sql`
-      INSERT INTO users (name, phone, role, is_active)
-      VALUES (${data.name}, ${data.phone}, 'DRIVER', true)
+      INSERT INTO users (phone, role, is_active)
+      VALUES (${data.phone}, 'DRIVER', true)
       RETURNING id
     `;
     userId = newUser[0]?.id ?? null;
