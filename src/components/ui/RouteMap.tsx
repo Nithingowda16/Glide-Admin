@@ -10,7 +10,7 @@ interface RouteMapProps {
   showStats?: boolean;
 }
 
-const GOOGLE_MAPS_API_KEY = 'AIzaSyBpHfm0VC1gEzA2MpZrdK3TZRxX7cd2WG0';
+const GOOGLE_MAPS_API_KEY = 'AIzaSyBuuB53Yu8OdJyoAZ9KX86qziqI7heik7k';
 
 declare global {
   interface Window {
