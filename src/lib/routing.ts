@@ -194,9 +194,44 @@ export function sortStopsFarthestFirst<T extends { lat: number; lng: number }>(
   })
 }
 
+const GOOGLE_ROUTES_API_KEY =
+  (import.meta as any).env?.VITE_GOOGLE_ROUTES_API_KEY || 'AIzaSyCYB-tCPu_Utp_y6ldsv3-7_RSuzjcjpwE'
+
+function decodeGooglePolyline(encoded: string): [number, number][] {
+  const poly: [number, number][] = []
+  let index = 0
+  const len = encoded.length
+  let lat = 0
+  let lng = 0
+
+  while (index < len) {
+    let b: number
+    let shift = 0
+    let result = 0
+    do {
+      b = encoded.charCodeAt(index++) - 63
+      result |= (b & 0x1f) << shift
+      shift += 5
+    } while (b >= 0x20)
+    lat += (result & 1) !== 0 ? ~(result >> 1) : result >> 1
+
+    shift = 0
+    result = 0
+    do {
+      b = encoded.charCodeAt(index++) - 63
+      result |= (b & 0x1f) << shift
+      shift += 5
+    } while (b >= 0x20)
+    lng += (result & 1) !== 0 ? ~(result >> 1) : result >> 1
+
+    poly.push([lat / 1e5, lng / 1e5])
+  }
+  return poly
+}
+
 /**
- * Queries the Open Source Routing Machine (OSRM) driving API to retrieve the
- * exact turn-by-turn road geometry along actual streets, flyovers, and highways.
+ * Queries the Google Routes API (v2) to retrieve the exact turn-by-turn
+ * traffic-aware road geometry along actual streets, flyovers, and highways.
  */
 export async function fetchOSRMRoute(
   waypoints: { lat: number; lng: number }[]
@@ -204,26 +239,44 @@ export async function fetchOSRMRoute(
   if (!waypoints || waypoints.length < 2) return []
 
   try {
-    // GeoJSON coordinates order is [longitude, latitude]
-    const coordString = waypoints
-      .map((p) => `${Number(p.lng).toFixed(5)},${Number(p.lat).toFixed(5)}`)
-      .join(';')
+    const origin = waypoints[0]
+    const destination = waypoints[waypoints.length - 1]
+    const intermediates = waypoints.slice(1, -1)
 
-    const url = `https://router.project-osrm.org/route/v1/driving/${coordString}?overview=full&geometries=geojson`
-    const res = await fetch(url)
+    const body: any = {
+      origin: { location: { latLng: { latitude: origin.lat, longitude: origin.lng } } },
+      destination: { location: { latLng: { latitude: destination.lat, longitude: destination.lng } } },
+      travelMode: 'DRIVE',
+      routingPreference: 'TRAFFIC_AWARE',
+      units: 'METRIC',
+    }
+    if (intermediates.length > 0) {
+      body.intermediates = intermediates.map((p) => ({
+        location: { latLng: { latitude: p.lat, longitude: p.lng } },
+      }))
+    }
 
-    if (!res.ok) throw new Error(`OSRM HTTP status ${res.status}`)
+    const res = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-Api-Key': GOOGLE_ROUTES_API_KEY,
+        'X-Goog-FieldMask': 'routes.polyline.encodedPolyline',
+      },
+      body: JSON.stringify(body),
+    })
+
+    if (!res.ok) throw new Error(`Google Routes HTTP status ${res.status}`)
 
     const json = await res.json()
-    if (json.code === 'Ok' && json.routes?.[0]?.geometry?.coordinates) {
-      // Convert [lng, lat] to Leaflet [lat, lng]
-      return json.routes[0].geometry.coordinates.map(([lng, lat]: [number, number]) => [lat, lng])
+    const encoded = json.routes?.[0]?.polyline?.encodedPolyline
+    if (encoded) {
+      return decodeGooglePolyline(encoded)
     }
   } catch (err) {
-    console.warn('OSRM road routing fallback to direct waypoints:', err)
+    console.warn('Google Routes API fallback to direct waypoints:', err)
   }
 
-  // Graceful fallback to waypoints in case of offline / network outage
   return waypoints.map((p) => [Number(p.lat), Number(p.lng)])
 }
 
