@@ -10,10 +10,31 @@ interface RouteMapProps {
   showStats?: boolean;
 }
 
+const GOOGLE_MAPS_API_KEY = 'AIzaSyBpHfm0VC1gEzA2MpZrdK3TZRxX7cd2WG0';
+
 declare global {
   interface Window {
-    L: any;
+    google: any;
+    __googleMapsLoadingPromise?: Promise<void>;
   }
+}
+
+function loadGoogleMaps(): Promise<void> {
+  if (typeof window === 'undefined') return Promise.resolve();
+  if (window.google?.maps) return Promise.resolve();
+  if (window.__googleMapsLoadingPromise) return window.__googleMapsLoadingPromise;
+
+  window.__googleMapsLoadingPromise = new Promise<void>((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${GOOGLE_MAPS_API_KEY}`;
+    script.async = true;
+    script.defer = true;
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error('Failed to load Google Maps'));
+    document.head.appendChild(script);
+  });
+
+  return window.__googleMapsLoadingPromise;
 }
 
 export const RouteMap: React.FC<RouteMapProps> = ({
@@ -25,7 +46,8 @@ export const RouteMap: React.FC<RouteMapProps> = ({
 }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<any>(null);
-  const routeLayerRef = useRef<any>(null);
+  const markersRef = useRef<any[]>([]);
+  const polylineRef = useRef<any>(null);
 
   const [routeStats, setRouteStats] = useState<{
     distanceKm: number;
@@ -40,135 +62,116 @@ export const RouteMap: React.FC<RouteMapProps> = ({
   useEffect(() => {
     let isCancelled = false;
 
-    // Check if Leaflet is loaded and we are in a browser environment
-    if (typeof window === 'undefined' || !window.L || !mapContainerRef.current) {
-      return;
-    }
+    const initAndDraw = async () => {
+      try {
+        await loadGoogleMaps();
+      } catch {
+        return;
+      }
+      if (isCancelled || !window.google?.maps || !mapContainerRef.current) return;
 
-    const L = window.L;
+      const gmaps = window.google.maps;
 
-    // Initialize map if not yet initialized
-    if (!mapInstanceRef.current) {
-      const map = L.map(mapContainerRef.current, {
-        zoomControl: true,
-        attributionControl: false,
-      }).setView([12.9716, 77.5946], 12);
-
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-      }).addTo(map);
-
-      mapInstanceRef.current = map;
-    }
-
-    const map = mapInstanceRef.current;
-
-    // Clear existing layers
-    if (routeLayerRef.current) {
-      map.removeLayer(routeLayerRef.current);
-      routeLayerRef.current = null;
-    }
-
-    const group = L.featureGroup();
-
-    // Geocode points
-    const pickupCoords = resolveBengaluruCoords(pickup || 'Bangalore City');
-    const dropCoords = resolveBengaluruCoords(drop || 'Kempegowda Int. Airport');
-
-    // Create markers with custom pulse HTML
-    const pickupIcon = L.divIcon({
-      className: 'bg-transparent',
-      html: `
-        <div style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:#10b981;border:3px solid #ffffff;box-shadow:0 2px 8px rgba(0,0,0,0.3);color:white;font-weight:bold;font-size:12px;">
-          P
-        </div>
-      `,
-      iconSize: [28, 28],
-      iconAnchor: [14, 14],
-    });
-
-    const dropIcon = L.divIcon({
-      className: 'bg-transparent',
-      html: `
-        <div style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:#ef4444;border:3px solid #ffffff;box-shadow:0 2px 8px rgba(0,0,0,0.3);color:white;font-weight:bold;font-size:12px;">
-          D
-        </div>
-      `,
-      iconSize: [28, 28],
-      iconAnchor: [14, 14],
-    });
-
-    const pickupMarker = L.marker([pickupCoords.lat, pickupCoords.lng], { icon: pickupIcon })
-      .bindPopup(`<b>Pickup:</b> ${pickup || 'Pickup Point'}`)
-      .addTo(group);
-
-    const dropMarker = L.marker([dropCoords.lat, dropCoords.lng], { icon: dropIcon })
-      .bindPopup(`<b>Destination:</b> ${drop || 'Drop Point'}`)
-      .addTo(group);
-
-    setRouteStats((prev) => ({ ...prev, isLoading: true }));
-
-    // Fetch road geometry
-    fetchOSRMRoute([pickupCoords, dropCoords])
-      .then((geometry) => {
-        if (isCancelled) return;
-
-        let latLngs: [number, number][] = [];
-        if (geometry && geometry.length > 0) {
-          latLngs = geometry;
-        } else {
-          latLngs = [
-            [pickupCoords.lat, pickupCoords.lng],
-            [dropCoords.lat, dropCoords.lng],
-          ];
-        }
-
-        const polyline = L.polyline(latLngs, {
-          color: '#2563eb',
-          weight: 4,
-          opacity: 0.85,
-          lineJoin: 'round',
-        }).addTo(group);
-
-        group.addTo(map);
-        map.fitBounds(group.getBounds(), { padding: [30, 30] });
-        routeLayerRef.current = group;
-
-        const distance = calculateRouteDistanceKm([
-          [pickupCoords.lat, pickupCoords.lng],
-          [dropCoords.lat, dropCoords.lng],
-        ]);
-        const duration = Math.round((distance / 25) * 60);
-
-        setRouteStats({
-          distanceKm: distance,
-          durationMins: duration,
-          isLoading: false,
+      if (!mapInstanceRef.current) {
+        mapInstanceRef.current = new gmaps.Map(mapContainerRef.current, {
+          center: { lat: 12.9716, lng: 77.5946 },
+          zoom: 12,
+          mapTypeControl: false,
+          streetViewControl: false,
+          fullscreenControl: false,
         });
-      })
-      .catch(() => {
-        if (isCancelled) return;
-        const straightLine = L.polyline(
-          [
-            [pickupCoords.lat, pickupCoords.lng],
-            [dropCoords.lat, dropCoords.lng],
-          ],
-          {
-            color: '#2563eb',
-            weight: 3,
-            dashArray: '5, 10',
-          }
-        ).addTo(group);
+      }
 
-        group.addTo(map);
-        map.fitBounds(group.getBounds(), { padding: [30, 30] });
-        routeLayerRef.current = group;
-        setRouteStats({
-          distanceKm: 15,
-          durationMins: 35,
-          isLoading: false,
-        });
+      const map = mapInstanceRef.current;
+
+      // Clear previous markers & polyline
+      markersRef.current.forEach((m) => m.setMap(null));
+      markersRef.current = [];
+      if (polylineRef.current) {
+        polylineRef.current.setMap(null);
+        polylineRef.current = null;
+      }
+
+      const pickupCoords = resolveBengaluruCoords(pickup || 'Bangalore City');
+      const dropCoords = resolveBengaluruCoords(drop || 'Kempegowda Int. Airport');
+
+      const pickupLatLng = { lat: pickupCoords.lat, lng: pickupCoords.lng };
+      const dropLatLng = { lat: dropCoords.lat, lng: dropCoords.lng };
+
+      const pickupMarker = new gmaps.Marker({
+        position: pickupLatLng,
+        map,
+        label: { text: 'P', color: '#ffffff', fontWeight: 'bold' },
+        title: `Pickup: ${pickup}`,
       });
+
+      const dropMarker = new gmaps.Marker({
+        position: dropLatLng,
+        map,
+        label: { text: 'D', color: '#ffffff', fontWeight: 'bold' },
+        title: `Drop: ${drop}`,
+      });
+
+      markersRef.current = [pickupMarker, dropMarker];
+
+      const bounds = new gmaps.LatLngBounds();
+      bounds.extend(pickupLatLng);
+      bounds.extend(dropLatLng);
+      map.fitBounds(bounds, 48);
+
+      setRouteStats((prev) => ({ ...prev, isLoading: true }));
+
+      try {
+        const routeData = await fetchOSRMRoute(pickupCoords, dropCoords);
+        if (isCancelled) return;
+
+        if (routeData && routeData.coordinates.length > 0) {
+          const path = routeData.coordinates.map(([lat, lng]: [number, number]) => ({
+            lat,
+            lng,
+          }));
+          polylineRef.current = new gmaps.Polyline({
+            path,
+            geodesic: true,
+            strokeColor: '#2563eb',
+            strokeOpacity: 0.9,
+            strokeWeight: 4,
+            map,
+          });
+          setRouteStats({
+            distanceKm: routeData.distanceKm,
+            durationMins: routeData.durationMins,
+            isLoading: false,
+          });
+        } else {
+          polylineRef.current = new gmaps.Polyline({
+            path: [pickupLatLng, dropLatLng],
+            geodesic: true,
+            strokeColor: '#64748b',
+            strokeOpacity: 0.75,
+            strokeWeight: 3,
+            map,
+          });
+          const fallbackDist = calculateRouteDistanceKm(pickup, drop);
+          setRouteStats({
+            distanceKm: fallbackDist,
+            durationMins: Math.max(15, Math.round(fallbackDist * 2.5)),
+            isLoading: false,
+          });
+        }
+      } catch {
+        if (!isCancelled) {
+          const fallbackDist = calculateRouteDistanceKm(pickup, drop);
+          setRouteStats({
+            distanceKm: fallbackDist,
+            durationMins: Math.max(15, Math.round(fallbackDist * 2.5)),
+            isLoading: false,
+          });
+        }
+      }
+    };
+
+    initAndDraw();
 
     return () => {
       isCancelled = true;
@@ -176,27 +179,29 @@ export const RouteMap: React.FC<RouteMapProps> = ({
   }, [pickup, drop]);
 
   return (
-    <div className={`relative rounded-xl overflow-hidden border border-slate-200 bg-slate-100 ${className}`}>
-      {/* Map Canvas */}
-      <div ref={mapContainerRef} style={{ height, width: '100%' }} />
+    <div
+      className={`relative rounded-xl overflow-hidden border border-slate-200 bg-slate-100 ${className}`}
+      style={{ height }}
+    >
+      <div ref={mapContainerRef} className="w-full h-full z-0" />
 
-      {/* Floating Telemetry Stats Badge */}
       {showStats && (
-        <div className="absolute top-2.5 right-2.5 bg-slate-900/90 backdrop-blur-xs text-white px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-3 shadow-md border border-slate-700 z-[1000]">
+        <div className="absolute bottom-3 left-3 z-10 bg-white/95 backdrop-blur-sm px-3 py-2 rounded-lg shadow-md border border-slate-200 flex items-center gap-3 text-xs">
           {routeStats.isLoading ? (
-            <div className="flex items-center gap-1.5 text-slate-300">
-              <RefreshCw size={12} className="animate-spin text-blue-400" />
-              <span>Calculating road path...</span>
-            </div>
+            <span className="flex items-center gap-1.5 text-slate-600 font-medium">
+              <RefreshCw className="w-3.5 h-3.5 animate-spin text-blue-600" />
+              Calculating Route...
+            </span>
           ) : (
             <>
-              <div className="flex items-center gap-1 text-emerald-400">
-                <Navigation size={12} />
+              <div className="flex items-center gap-1 text-slate-800 font-semibold">
+                <Navigation className="w-3.5 h-3.5 text-blue-600" />
                 <span>{routeStats.distanceKm.toFixed(1)} km</span>
               </div>
-              <div className="w-1 h-1 rounded-full bg-slate-500" />
-              <div className="text-amber-300 font-semibold">
-                ~{routeStats.durationMins} mins
+              <span className="text-slate-300">|</span>
+              <div className="flex items-center gap-1 text-slate-600 font-medium">
+                <MapPin className="w-3.5 h-3.5 text-emerald-600" />
+                <span>~{routeStats.durationMins} mins</span>
               </div>
             </>
           )}
