@@ -122,11 +122,11 @@ export const RouteMap: React.FC<RouteMapProps> = ({
       setRouteStats((prev) => ({ ...prev, isLoading: true }));
 
       try {
-        const routeData = await fetchOSRMRoute(pickupCoords, dropCoords);
+        const routeCoords = await fetchOSRMRoute([pickupCoords, dropCoords]);
         if (isCancelled) return;
 
-        if (routeData && routeData.coordinates.length > 0) {
-          const path = routeData.coordinates.map(([lat, lng]: [number, number]) => ({
+        if (routeCoords && routeCoords.length > 0) {
+          const path = routeCoords.map(([lat, lng]: [number, number]) => ({
             lat,
             lng,
           }));
@@ -138,9 +138,10 @@ export const RouteMap: React.FC<RouteMapProps> = ({
             strokeWeight: 4,
             map,
           });
+          const distKm = calculateRouteDistanceKm(routeCoords);
           setRouteStats({
-            distanceKm: routeData.distanceKm,
-            durationMins: routeData.durationMins,
+            distanceKm: distKm,
+            durationMins: Math.max(10, Math.round(distKm * 2.5)),
             isLoading: false,
           });
         } else {
@@ -152,7 +153,10 @@ export const RouteMap: React.FC<RouteMapProps> = ({
             strokeWeight: 3,
             map,
           });
-          const fallbackDist = calculateRouteDistanceKm(pickup, drop);
+          const fallbackDist = calculateRouteDistanceKm([
+            [pickupCoords.lat, pickupCoords.lng],
+            [dropCoords.lat, dropCoords.lng],
+          ]);
           setRouteStats({
             distanceKm: fallbackDist,
             durationMins: Math.max(15, Math.round(fallbackDist * 2.5)),
@@ -161,7 +165,10 @@ export const RouteMap: React.FC<RouteMapProps> = ({
         }
       } catch {
         if (!isCancelled) {
-          const fallbackDist = calculateRouteDistanceKm(pickup, drop);
+          const fallbackDist = calculateRouteDistanceKm([
+            [pickupCoords.lat, pickupCoords.lng],
+            [dropCoords.lat, dropCoords.lng],
+          ]);
           setRouteStats({
             distanceKm: fallbackDist,
             durationMins: Math.max(15, Math.round(fallbackDist * 2.5)),
