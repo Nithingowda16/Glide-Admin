@@ -484,6 +484,18 @@ export async function deleteCompanyInNeon(id: string) {
 // =========================================================================
 
 export async function getDriversFromNeon(): Promise<any> {
+  try {
+    await sql`
+      ALTER TABLE drivers
+      ADD COLUMN IF NOT EXISTS face_photo_url TEXT,
+      ADD COLUMN IF NOT EXISTS car_number_plate_url TEXT,
+      ADD COLUMN IF NOT EXISTS car_right_side_url TEXT,
+      ADD COLUMN IF NOT EXISTS car_left_side_url TEXT,
+      ADD COLUMN IF NOT EXISTS last_face_verified_at TIMESTAMPTZ,
+      ADD COLUMN IF NOT EXISTS consecutive_cancellations INTEGER DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS penalty_amount DOUBLE PRECISION DEFAULT 0
+    `;
+  } catch (_) {}
   const rows = await sql`
     SELECT d.*, c.name AS company_name,
       v.id AS vehicle_id, v.registration_no AS vehicle_reg, v.model AS vehicle_model,
@@ -492,7 +504,10 @@ export async function getDriversFromNeon(): Promise<any> {
     FROM drivers d
     LEFT JOIN companies c ON d.company_id = c.id
     LEFT JOIN driver_vehicles dv ON d.id = dv.driver_id
-    LEFT JOIN vehicles v ON dv.vehicle_id = v.id
+    LEFT JOIN vehicles v ON v.id = COALESCE(
+      dv.vehicle_id,
+      (SELECT id FROM vehicles WHERE driver_id = d.id LIMIT 1)
+    )
     ORDER BY d.created_at DESC
   `;
   return wrapList(
@@ -504,16 +519,102 @@ export async function getDriversFromNeon(): Promise<any> {
       name: d.name,
       phone: d.phone,
       licenseNo: d.license_no,
-      vehicle: d.vehicle_id
-        ? { id: d.vehicle_id, registrationNo: d.vehicle_reg, model: d.vehicle_model }
+      vehicle: d.vehicle_id || d.vehicle_reg
+        ? { id: d.vehicle_id || d.id, registrationNo: d.vehicle_reg, model: d.vehicle_model }
         : undefined,
       isActive: d.is_active,
       createdAt: d.created_at,
       updatedAt: d.updated_at,
       tripsCompleted: d.trips_completed || 0,
       earnings: parseFloat(d.earnings || 0),
+      facePhotoUrl: d.face_photo_url || null,
+      carNumberPlateUrl: d.car_number_plate_url || null,
+      carRightSideUrl: d.car_right_side_url || null,
+      carLeftSideUrl: d.car_left_side_url || null,
+      lastFaceVerifiedAt: d.last_face_verified_at || null,
+      consecutiveCancellations: Number(d.consecutive_cancellations || 0),
+      penaltyAmount: parseFloat(d.penalty_amount || 0),
     }))
   );
+}
+
+export async function getDriverLogsFromNeon(driverId?: string): Promise<any> {
+  try {
+    await sql`
+      CREATE TABLE IF NOT EXISTS driver_logs (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        driver_id TEXT NOT NULL,
+        driver_name TEXT,
+        driver_phone TEXT,
+        vehicle_reg_no TEXT,
+        event_type TEXT NOT NULL,
+        details TEXT,
+        face_photo_url TEXT,
+        car_number_plate_url TEXT,
+        car_right_side_url TEXT,
+        car_left_side_url TEXT,
+        created_at TIMESTAMPTZ DEFAULT NOW()
+      )
+    `;
+    const rows = driverId
+      ? await sql`
+          SELECT l.*,
+            COALESCE(NULLIF(l.driver_name, ''), d.name) AS resolved_name,
+            COALESCE(NULLIF(l.driver_phone, ''), d.phone) AS resolved_phone,
+            COALESCE(NULLIF(NULLIF(l.vehicle_reg_no, ''), 'Unassigned'), v.registration_no, 'Unassigned') AS resolved_vehicle,
+            COALESCE(l.face_photo_url, d.face_photo_url) AS resolved_face,
+            COALESCE(l.car_number_plate_url, d.car_number_plate_url) AS resolved_plate,
+            COALESCE(l.car_right_side_url, d.car_right_side_url) AS resolved_right,
+            COALESCE(l.car_left_side_url, d.car_left_side_url) AS resolved_left
+          FROM driver_logs l
+          LEFT JOIN drivers d ON l.driver_id = d.id::text
+          LEFT JOIN driver_vehicles dv ON d.id = dv.driver_id
+          LEFT JOIN vehicles v ON v.id = COALESCE(
+            dv.vehicle_id,
+            (SELECT id FROM vehicles WHERE driver_id = d.id LIMIT 1)
+          )
+          WHERE l.driver_id = ${driverId}
+          ORDER BY l.created_at DESC
+          LIMIT 200
+        `
+      : await sql`
+          SELECT l.*,
+            COALESCE(NULLIF(l.driver_name, ''), d.name) AS resolved_name,
+            COALESCE(NULLIF(l.driver_phone, ''), d.phone) AS resolved_phone,
+            COALESCE(NULLIF(NULLIF(l.vehicle_reg_no, ''), 'Unassigned'), v.registration_no, 'Unassigned') AS resolved_vehicle,
+            COALESCE(l.face_photo_url, d.face_photo_url) AS resolved_face,
+            COALESCE(l.car_number_plate_url, d.car_number_plate_url) AS resolved_plate,
+            COALESCE(l.car_right_side_url, d.car_right_side_url) AS resolved_right,
+            COALESCE(l.car_left_side_url, d.car_left_side_url) AS resolved_left
+          FROM driver_logs l
+          LEFT JOIN drivers d ON l.driver_id = d.id::text
+          LEFT JOIN driver_vehicles dv ON d.id = dv.driver_id
+          LEFT JOIN vehicles v ON v.id = COALESCE(
+            dv.vehicle_id,
+            (SELECT id FROM vehicles WHERE driver_id = d.id LIMIT 1)
+          )
+          ORDER BY l.created_at DESC
+          LIMIT 200
+        `;
+    return wrap(
+      rows.map((r: any) => ({
+        id: String(r.id),
+        driverId: String(r.driver_id),
+        driverName: r.resolved_name || 'Driver',
+        driverPhone: r.resolved_phone || '',
+        vehicleRegNo: r.resolved_vehicle || 'Unassigned',
+        eventType: String(r.event_type || 'LOGIN'),
+        details: r.details || '',
+        facePhotoUrl: r.resolved_face || null,
+        carNumberPlateUrl: r.resolved_plate || null,
+        carRightSideUrl: r.resolved_right || null,
+        carLeftSideUrl: r.resolved_left || null,
+        createdAt: r.created_at,
+      }))
+    );
+  } catch {
+    return wrap([]);
+  }
 }
 
 export async function getDriverFromNeon(id: string) {

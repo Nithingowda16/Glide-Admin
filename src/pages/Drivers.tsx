@@ -10,7 +10,7 @@ import { Drawer } from '../components/ui/Drawer';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { formatCurrency, formatDate } from '../lib/utils';
 import { Driver } from '../types';
-import { Plus, Users, Phone, Award, Car, Check, Ban, Eye, Edit, Trash2 } from 'lucide-react';
+import { Plus, Users, Phone, Award, Car, Check, Ban, Eye, Edit, Trash2, FileText, ShieldCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export const Drivers: React.FC = () => {
@@ -23,9 +23,19 @@ export const Drivers: React.FC = () => {
 
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [editDriver, setEditDriver] = useState<Driver | null>(null);
-  const [detailDriver, setDetailDriver] = useState<Driver | null>(null);
+  const [detailDriver, setDetailDriver] = useState<any | null>(null);
+  const [logsOpen, setLogsOpen] = useState(false);
+  const [logsFilterDriverId, setLogsFilterDriverId] = useState<string | undefined>(undefined);
+  const [logsSearch, setLogsSearch] = useState('');
   const [toggleTarget, setToggleTarget] = useState<Driver | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Driver | null>(null);
+
+  const { data: logsData, isLoading: logsLoading } = useQuery({
+    queryKey: ['driverLogs', logsOpen, logsFilterDriverId],
+    queryFn: () => adminApi.getDriverLogs(logsFilterDriverId),
+    enabled: logsOpen,
+  });
+  const driverLogs: any[] = logsData?.data || [];
 
   const [formData, setFormData] = useState({
     name: '',
@@ -226,13 +236,25 @@ export const Drivers: React.FC = () => {
             Verified platform drivers, licenses, assignments, and lifetime payouts
           </p>
         </div>
-        <button
-          onClick={() => navigate('/drivers/register')}
-          className="btn-primary"
-        >
-          <Plus size={16} />
-          Add Driver
-        </button>
+        <div className="flex items-center gap-2.5">
+          <button
+            onClick={() => {
+              setLogsFilterDriverId(undefined);
+              setLogsOpen(true);
+            }}
+            className="btn-secondary flex items-center gap-1.5"
+          >
+            <FileText size={16} />
+            Driver Logs
+          </button>
+          <button
+            onClick={() => navigate('/drivers/register')}
+            className="btn-primary"
+          >
+            <Plus size={16} />
+            Add Driver
+          </button>
+        </div>
       </div>
 
       {/* Filter and Search */}
@@ -449,6 +471,68 @@ export const Drivers: React.FC = () => {
               </div>
             </div>
 
+            {/* First-Time Verification & Vehicle Photos */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                  <ShieldCheck size={14} className="text-emerald-600" />
+                  Verification & Photos
+                </h4>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLogsFilterDriverId(detailDriver.id);
+                    setLogsOpen(true);
+                  }}
+                  className="text-xs font-semibold text-blue-600 hover:underline flex items-center gap-1"
+                >
+                  <FileText size={13} />
+                  View Driver Logs
+                </button>
+              </div>
+              {detailDriver.facePhotoUrl ||
+              detailDriver.carNumberPlateUrl ||
+              detailDriver.carRightSideUrl ||
+              detailDriver.carLeftSideUrl ? (
+                <div className="grid grid-cols-2 gap-2.5">
+                  {[
+                    { label: 'Driver Selfie', url: detailDriver.facePhotoUrl },
+                    { label: 'Number Plate', url: detailDriver.carNumberPlateUrl },
+                    { label: 'Car Right Side', url: detailDriver.carRightSideUrl },
+                    { label: 'Car Left Side', url: detailDriver.carLeftSideUrl },
+                  ].map((item) =>
+                    item.url ? (
+                      <a
+                        key={item.label}
+                        href={item.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="block bg-slate-50 rounded-lg border border-border p-2 space-y-1 hover:border-blue-400 transition-colors"
+                      >
+                        <p className="text-[11px] font-semibold text-slate-600">
+                          {item.label}
+                        </p>
+                        <img
+                          src={item.url}
+                          alt={item.label}
+                          className="w-full h-24 object-cover rounded"
+                        />
+                      </a>
+                    ) : null
+                  )}
+                </div>
+              ) : (
+                <p className="text-xs text-slate-400 italic bg-slate-50 p-3 rounded-lg border border-border">
+                  No first-time verification photos uploaded yet.
+                </p>
+              )}
+              {detailDriver.lastFaceVerifiedAt && (
+                <p className="text-xs text-emerald-700 font-medium">
+                  Last Face Verified: {formatDate(detailDriver.lastFaceVerifiedAt)}
+                </p>
+              )}
+            </div>
+
             <div className="space-y-2 text-xs text-slate-400 border-t border-border pt-4">
               <p>Onboarded: {formatDate(detailDriver.createdAt)}</p>
               <p>Last Sync: {formatDate(detailDriver.updatedAt)}</p>
@@ -475,6 +559,120 @@ export const Drivers: React.FC = () => {
         variant={toggleTarget?.isActive ? 'danger' : 'info'}
         loading={toggleMutation.isPending}
       />
+
+      <Modal
+        isOpen={logsOpen}
+        onClose={() => setLogsOpen(false)}
+        title={logsFilterDriverId ? 'Driver Activity & Verification Logs' : 'All Driver Logs'}
+        size="lg"
+      >
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row gap-2">
+            <SearchBar
+              value={logsSearch}
+              onChange={setLogsSearch}
+              placeholder="Search by driver name, phone, or vehicle no..."
+              className="flex-1"
+            />
+            {logsFilterDriverId && (
+              <button
+                type="button"
+                onClick={() => setLogsFilterDriverId(undefined)}
+                className="btn-secondary text-xs"
+              >
+                Show All Drivers
+              </button>
+            )}
+          </div>
+
+          {logsLoading ? (
+            <p className="text-sm text-slate-500 py-8 text-center">Loading driver logs...</p>
+          ) : (
+            <div className="max-h-[65vh] overflow-y-auto space-y-3 pr-1">
+              {driverLogs
+                .filter((log) => {
+                  const q = logsSearch.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    String(log.driverName || '').toLowerCase().includes(q) ||
+                    String(log.driverPhone || '').toLowerCase().includes(q) ||
+                    String(log.vehicleRegNo || '').toLowerCase().includes(q) ||
+                    String(log.eventType || '').toLowerCase().includes(q)
+                  );
+                })
+                .map((log) => (
+                  <div
+                    key={log.id}
+                    className="p-4 rounded-xl border border-border bg-slate-50/70 space-y-2.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="font-semibold text-slate-900 text-sm">
+                          {log.driverName}
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          Phone: <span className="font-mono text-slate-700">{log.driverPhone || 'N/A'}</span>
+                          {' • '}
+                          Vehicle: <span className="font-mono font-semibold text-slate-800">{log.vehicleRegNo || 'Unassigned'}</span>
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-100 text-blue-800">
+                          {String(log.eventType || '').replace(/_/g, ' ')}
+                        </span>
+                        <p className="text-[11px] text-slate-400 mt-0.5">
+                          {log.createdAt ? formatDate(log.createdAt) : ''}
+                        </p>
+                      </div>
+                    </div>
+
+                    {log.details && (
+                      <p className="text-xs text-slate-600">{log.details}</p>
+                    )}
+
+                    {(log.facePhotoUrl ||
+                      log.carNumberPlateUrl ||
+                      log.carRightSideUrl ||
+                      log.carLeftSideUrl) && (
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                        {[
+                          { label: 'Driver Selfie', url: log.facePhotoUrl },
+                          { label: 'Number Plate', url: log.carNumberPlateUrl },
+                          { label: 'Right Side', url: log.carRightSideUrl },
+                          { label: 'Left Side', url: log.carLeftSideUrl },
+                        ].map((img) =>
+                          img.url ? (
+                            <a
+                              key={img.label}
+                              href={img.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="block bg-white rounded-lg border border-border p-1.5 hover:border-blue-400"
+                            >
+                              <p className="text-[10px] font-semibold text-slate-600 mb-1">
+                                {img.label}
+                              </p>
+                              <img
+                                src={img.url}
+                                alt={img.label}
+                                className="w-full h-20 object-cover rounded"
+                              />
+                            </a>
+                          ) : null
+                        )}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              {driverLogs.length === 0 && (
+                <p className="text-sm text-slate-400 text-center py-8">
+                  No driver logs recorded yet. Logs appear automatically when drivers log in or complete verification.
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      </Modal>
 
       <ConfirmDialog
         isOpen={!!deleteTarget}
