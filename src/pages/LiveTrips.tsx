@@ -233,15 +233,27 @@ export const LiveTrips: React.FC = () => {
             <RouteMap
               pickup={displayTrips[0].pickup}
               drop={displayTrips[0].drop}
+              pickupLat={displayTrips[0].pickupLat}
+              pickupLng={displayTrips[0].pickupLng}
+              dropLat={displayTrips[0].dropLat}
+              dropLng={displayTrips[0].dropLng}
+              driverLat={displayTrips[0].driverLat}
+              driverLng={displayTrips[0].driverLng}
+              driverIsOnline={displayTrips[0].driverIsOnline}
+              serviceType={displayTrips[0].serviceType}
+              notes={displayTrips[0].notes}
+              statusTimeline={displayTrips[0].statusTimeline}
             />
           </div>
         ) : (
-          <div className="h-[460px] rounded-xl overflow-hidden border border-slate-200 relative">
-            <iframe
-              title="Live Fleet Map"
-              className="w-full h-full border-0"
-              src="https://www.openstreetmap.org/export/embed.html?bbox=77.45%2C12.85%2C77.75%2C13.10&layer=mapnik"
-            />
+          <div className="relative">
+            <div className="[&>div]:h-[460px]">
+              <RouteMap
+                pickup="Bengaluru, Karnataka"
+                drop="Bengaluru, Karnataka"
+                showStats={false}
+              />
+            </div>
             <div className="absolute bottom-3 left-3 bg-white/95 backdrop-blur px-3 py-1.5 rounded-lg border border-slate-200 shadow-xs text-xs font-semibold text-slate-700">
               0 active trips · Waiting for live dispatch
             </div>
@@ -298,6 +310,16 @@ export const LiveTrips: React.FC = () => {
               <RouteMap
                 pickup={selectedTrip.pickup}
                 drop={selectedTrip.drop}
+                pickupLat={selectedTrip.pickupLat}
+                pickupLng={selectedTrip.pickupLng}
+                dropLat={selectedTrip.dropLat}
+                dropLng={selectedTrip.dropLng}
+                driverLat={selectedTrip.driverLat}
+                driverLng={selectedTrip.driverLng}
+                driverIsOnline={selectedTrip.driverIsOnline}
+                serviceType={selectedTrip.serviceType}
+                notes={selectedTrip.notes}
+                statusTimeline={selectedTrip.statusTimeline}
                 height="220px"
               />
             </div>

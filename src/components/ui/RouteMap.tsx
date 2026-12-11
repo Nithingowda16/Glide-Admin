@@ -5,12 +5,23 @@ import { MapPin, Navigation, RefreshCw } from 'lucide-react';
 interface RouteMapProps {
   pickup: string;
   drop: string;
+  pickupLat?: number;
+  pickupLng?: number;
+  dropLat?: number;
+  dropLng?: number;
+  driverLat?: number;
+  driverLng?: number;
+  driverIsOnline?: boolean;
+  serviceType?: string;
+  notes?: string;
+  statusTimeline?: any;
   height?: string;
   className?: string;
   showStats?: boolean;
 }
 
-const GOOGLE_MAPS_API_KEY = 'AIzaSyBuuB53Yu8OdJyoAZ9KX86qziqI7heik7k';
+const GOOGLE_MAPS_API_KEY =
+  (import.meta as any).env?.VITE_GOOGLE_MAPS_API_KEY || 'AIzaSyBpHfm0VC1gEzA2MpZrdK3TZRxX7cd2WG0';
 
 declare global {
   interface Window {
@@ -25,8 +36,14 @@ function loadGoogleMaps(): Promise<void> {
   if (window.__googleMapsLoadingPromise) return window.__googleMapsLoadingPromise;
 
   window.__googleMapsLoadingPromise = new Promise<void>((resolve, reject) => {
+    const existing = document.querySelector('script[src*="maps.googleapis.com/maps/api/js"]');
+    if (existing) {
+      existing.addEventListener('load', () => resolve());
+      existing.addEventListener('error', reject);
+      return;
+    }
     const script = document.createElement('script');
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${GOOGLE_MAPS_API_KEY}&libraries=places`;
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${GOOGLE_MAPS_API_KEY}&libraries=places,marker&v=weekly`;
     script.async = true;
     script.defer = true;
     script.onload = () => resolve();
@@ -37,9 +54,47 @@ function loadGoogleMaps(): Promise<void> {
   return window.__googleMapsLoadingPromise;
 }
 
+async function resolveCoords(
+  gmaps: any,
+  address: string,
+  lat?: number,
+  lng?: number
+): Promise<{ lat: number; lng: number }> {
+  if (lat != null && lng != null && Number.isFinite(lat) && Number.isFinite(lng)) {
+    return { lat, lng };
+  }
+  const clean = (address || '').trim();
+  if (clean && gmaps?.Geocoder) {
+    try {
+      const geocoder = new gmaps.Geocoder();
+      const res: any = await new Promise((resolve) =>
+        geocoder.geocode({ address: clean }, (results: any, status: string) =>
+          resolve(status === 'OK' && results?.[0]?.geometry?.location ? results[0].geometry.location : null)
+        )
+      );
+      if (res) {
+        return { lat: res.lat(), lng: res.lng() };
+      }
+    } catch {
+      // fallback below
+    }
+  }
+  return resolveBengaluruCoords(clean || 'Bangalore City');
+}
+
 export const RouteMap: React.FC<RouteMapProps> = ({
   pickup,
   drop,
+  pickupLat,
+  pickupLng,
+  dropLat,
+  dropLng,
+  driverLat,
+  driverLng,
+  driverIsOnline,
+  serviceType,
+  notes,
+  statusTimeline,
   height = '240px',
   className = '',
   showStats = true,
@@ -93,37 +148,111 @@ export const RouteMap: React.FC<RouteMapProps> = ({
         polylineRef.current = null;
       }
 
-      const pickupCoords = resolveBengaluruCoords(pickup || 'Bangalore City');
-      const dropCoords = resolveBengaluruCoords(drop || 'Kempegowda Int. Airport');
+      const pickupCoords = await resolveCoords(gmaps, pickup || 'Bangalore City', pickupLat, pickupLng);
+      const dropCoords = await resolveCoords(gmaps, drop || 'Kempegowda Int. Airport', dropLat, dropLng);
+      if (isCancelled) return;
 
       const pickupLatLng = { lat: pickupCoords.lat, lng: pickupCoords.lng };
       const dropLatLng = { lat: dropCoords.lat, lng: dropCoords.lng };
 
-      const pickupMarker = new gmaps.Marker({
-        position: pickupLatLng,
-        map,
-        label: { text: 'P', color: '#ffffff', fontWeight: 'bold' },
-        title: `Pickup: ${pickup}`,
-      });
+      const notesStr = String(notes || '');
+      const tl = statusTimeline && typeof statusTimeline === 'object' ? statusTimeline : {};
+      const isEts = String(serviceType || '').toUpperCase() === 'ETS';
+      const isLogout =
+        String(tl.shiftType || '').toUpperCase() === 'LOGOUT' ||
+        notesStr.toUpperCase().includes('[SHIFT: LOGOUT]');
+      const isEscort =
+        Boolean(tl.hasEscort) || notesStr.toUpperCase().includes('[ESCORT: YES]');
+      const boardingStops: any[] = isEts && Array.isArray(tl.boardingStops) ? tl.boardingStops : [];
 
-      const dropMarker = new gmaps.Marker({
-        position: dropLatLng,
-        map,
-        label: { text: 'D', color: '#ffffff', fontWeight: 'bold' },
-        title: `Drop: ${drop}`,
-      });
-
-      markersRef.current = [pickupMarker, dropMarker];
-
+      const markers: any[] = [];
       const bounds = new gmaps.LatLngBounds();
-      bounds.extend(pickupLatLng);
-      bounds.extend(dropLatLng);
+      let waypoints: { lat: number; lng: number }[] = [pickupCoords, dropCoords];
+
+      if (boardingStops.length > 0) {
+        const companyPt = isLogout ? pickupLatLng : dropLatLng;
+        if (isLogout || isEscort) {
+          markers.push(
+            new gmaps.Marker({
+              position: companyPt,
+              map,
+              label: { text: '🏢', fontSize: '15px' },
+              title: `Company Office: ${isLogout ? pickup : drop}`,
+            })
+          );
+          bounds.extend(companyPt);
+        }
+
+        const resolvedStops = await Promise.all(
+          boardingStops.map((s) =>
+            resolveCoords(gmaps, s.address || (isLogout ? drop : pickup), s.lat, s.lng)
+          )
+        );
+        if (isCancelled) return;
+
+        resolvedStops.forEach((pt, idx) => {
+          const stop = boardingStops[idx];
+          markers.push(
+            new gmaps.Marker({
+              position: pt,
+              map,
+              label: { text: String(idx + 1), color: '#ffffff', fontWeight: 'bold' },
+              title: `#${idx + 1} ${stop.name || 'Employee'}: ${stop.address || ''}`,
+            })
+          );
+          bounds.extend(pt);
+        });
+
+        if (isLogout) {
+          waypoints = isEscort
+            ? [companyPt, ...resolvedStops, companyPt]
+            : [companyPt, ...resolvedStops];
+        } else {
+          waypoints = isEscort
+            ? [companyPt, ...resolvedStops, companyPt]
+            : [...resolvedStops, companyPt];
+        }
+      } else {
+        markers.push(
+          new gmaps.Marker({
+            position: pickupLatLng,
+            map,
+            label: { text: 'P', color: '#ffffff', fontWeight: 'bold' },
+            title: `Pickup: ${pickup}`,
+          })
+        );
+        markers.push(
+          new gmaps.Marker({
+            position: dropLatLng,
+            map,
+            label: { text: 'D', color: '#ffffff', fontWeight: 'bold' },
+            title: `Drop: ${drop}`,
+          })
+        );
+        bounds.extend(pickupLatLng);
+        bounds.extend(dropLatLng);
+      }
+
+      if (driverIsOnline && driverLat != null && driverLng != null && Number.isFinite(driverLat) && Number.isFinite(driverLng)) {
+        const drvPt = { lat: driverLat, lng: driverLng };
+        markers.push(
+          new gmaps.Marker({
+            position: drvPt,
+            map,
+            label: { text: '🚕', fontSize: '16px' },
+            title: 'Live Driver GPS',
+          })
+        );
+        bounds.extend(drvPt);
+      }
+
+      markersRef.current = markers;
       map.fitBounds(bounds, 48);
 
       setRouteStats((prev) => ({ ...prev, isLoading: true }));
 
       try {
-        const routeCoords = await fetchOSRMRoute([pickupCoords, dropCoords]);
+        const routeCoords = await fetchOSRMRoute(waypoints);
         if (isCancelled) return;
 
         if (routeCoords && routeCoords.length > 0) {
@@ -184,7 +313,7 @@ export const RouteMap: React.FC<RouteMapProps> = ({
     return () => {
       isCancelled = true;
     };
-  }, [pickup, drop]);
+  }, [pickup, drop, pickupLat, pickupLng, dropLat, dropLng, driverLat, driverLng, driverIsOnline, serviceType, notes, statusTimeline]);
 
   return (
     <div

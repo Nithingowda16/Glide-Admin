@@ -117,6 +117,16 @@ export interface Trip {
   payoutStatus: PayoutStatus;
   tripStatus: TripStatus;
   notes?: string;
+  pickupLat?: number;
+  pickupLng?: number;
+  dropLat?: number;
+  dropLng?: number;
+  driverLat?: number;
+  driverLng?: number;
+  driverIsOnline?: boolean;
+  statusTimeline?: any;
+  platformFee?: number;
+  convenienceFee?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -175,6 +185,10 @@ export interface Commission {
   tripNo?: string;
   rate: number;
   amount: number;
+  driverBasePrice?: number;
+  platformFee?: number;
+  convenienceFee?: number;
+  totalTripFare?: number;
   createdAt: string;
   companyName?: string;
 }

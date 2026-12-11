@@ -566,6 +566,16 @@ export const Trips: React.FC = () => {
               <RouteMap
                 pickup={detailTrip.pickup}
                 drop={detailTrip.drop}
+                pickupLat={detailTrip.pickupLat}
+                pickupLng={detailTrip.pickupLng}
+                dropLat={detailTrip.dropLat}
+                dropLng={detailTrip.dropLng}
+                driverLat={detailTrip.driverLat}
+                driverLng={detailTrip.driverLng}
+                driverIsOnline={detailTrip.driverIsOnline}
+                serviceType={detailTrip.serviceType}
+                notes={detailTrip.notes}
+                statusTimeline={detailTrip.statusTimeline}
                 height="220px"
               />
             </div>

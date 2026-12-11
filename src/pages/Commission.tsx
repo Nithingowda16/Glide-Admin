@@ -58,18 +58,34 @@ export const CommissionPage: React.FC = () => {
       render: (c) => <span className="font-medium text-slate-700">{c.companyName || '-'}</span>,
     },
     {
-      key: 'rate',
-      header: 'Commission %',
+      key: 'driverBasePrice',
+      header: 'Driver Base',
       sortable: true,
       render: (c) => (
-        <span className="text-xs px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 font-bold">
-          {c.rate}%
+        <span className="font-medium text-slate-700">{formatCurrency(c.driverBasePrice ?? 0)}</span>
+      ),
+    },
+    {
+      key: 'platformFee',
+      header: 'Platform Fee',
+      render: (c) => (
+        <span className="text-xs px-2 py-0.5 rounded bg-sky-50 text-sky-800 border border-sky-200 font-semibold">
+          +{formatCurrency(c.platformFee ?? 0)}
+        </span>
+      ),
+    },
+    {
+      key: 'convenienceFee',
+      header: 'Convenience (6%)',
+      render: (c) => (
+        <span className="text-xs px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 font-semibold">
+          +{formatCurrency(c.convenienceFee ?? 0)}
         </span>
       ),
     },
     {
       key: 'amount',
-      header: 'Retained Commission',
+      header: 'Total Commission',
       sortable: true,
       render: (c) => (
         <span className="font-bold text-emerald-600">{formatCurrency(c.amount)}</span>
@@ -82,6 +98,8 @@ export const CommissionPage: React.FC = () => {
       render: (c) => <span className="text-xs text-slate-500">{formatDate(c.createdAt)}</span>,
     },
   ];
+
+  const totalCommissionEarned = commissions.reduce((sum, c) => sum + (Number(c.amount) || 0), 0);
 
   return (
     <div className="space-y-6">
@@ -102,11 +120,13 @@ export const CommissionPage: React.FC = () => {
           </div>
           <div>
             <span className="text-xs uppercase font-semibold text-amber-400 tracking-wider">
-              Active Platform Take Rate
+              Platform + Convenience Commission Model (Total Earned: {formatCurrency(totalCommissionEarned)})
             </span>
             <div className="flex items-baseline gap-2 mt-1">
-              <span className="text-4xl font-extrabold">{currentRate}%</span>
-              <span className="text-xs text-slate-300">of gross trip fare</span>
+              <span className="text-3xl font-extrabold">₹5 + 6%</span>
+              <span className="text-xs text-slate-300">
+                (e.g. Driver Base ₹1,000 + ₹5 Platform + ₹60 Convenience = ₹65 Commission)
+              </span>
             </div>
           </div>
         </div>

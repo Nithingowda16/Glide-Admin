@@ -241,21 +241,59 @@ export async function toggleAdminStaffInNeon(id: string, isActive: boolean) {
 // 2. DASHBOARD (100% LIVE SYNC WITH VENDOR PORTAL)
 // =========================================================================
 
+function parseTripFees(r: any) {
+  const tripAmount = parseFloat(r.trip_amount || 0);
+  const driverPayable = parseFloat(r.driver_payable || 0);
+  const notes = String(r.notes || '');
+
+  const platMatch = notes.match(/\[Platform Fee:\s*\+?₹?([\d.]+)\]/i);
+  const convMatch = notes.match(/\[Convenience Fee[^:]*:\s*\+?₹?([\d.]+)\]/i);
+  const baseMatch = notes.match(/\[Agreed Base Fare:\s*₹?([\d.]+)\]/i);
+
+  const driverBasePrice = driverPayable > 0 ? driverPayable : (baseMatch ? parseFloat(baseMatch[1]) : tripAmount);
+  let platformFee = platMatch ? parseFloat(platMatch[1]) : 0;
+  let convenienceFee = convMatch ? parseFloat(convMatch[1]) : 0;
+
+  if (!platMatch && !convMatch) {
+    const diff = Math.max(0, tripAmount - driverBasePrice);
+    if (diff > 0) {
+      platformFee = diff >= 5 ? 5 : 0;
+      convenienceFee = Math.max(0, diff - platformFee);
+    } else if (parseFloat(r.commission_amount || 0) > 0) {
+      convenienceFee = parseFloat(r.commission_amount || 0);
+    }
+  }
+
+  const commissionAmount = platformFee + convenienceFee;
+  return {
+    driverBasePrice,
+    platformFee,
+    convenienceFee,
+    commissionAmount,
+    totalTripFare: tripAmount > 0 ? tripAmount : driverBasePrice + commissionAmount,
+  };
+}
+
 export async function getDashboardFromNeon(): Promise<any> {
-  const [tripStats, vendorStats, driverStats, recentTripsRows, walletRows, chartRows, serviceRows] =
+  const [tripStats, allTripFeeRows, vendorStats, driverStats, recentTripsRows, walletRows, chartRows, serviceRows] =
     await Promise.all([
       sql`
         SELECT
           count(*)::int AS total_trips,
           coalesce(sum(trip_amount::numeric), 0)::float AS total_revenue,
-          coalesce(sum(commission_amount::numeric), 0)::float AS commission_earned,
           coalesce(sum(driver_payable::numeric), 0)::float AS driver_payable
         FROM trips
       `,
+      sql`SELECT trip_amount, driver_payable, commission_amount, notes FROM trips`,
       sql`SELECT count(*)::int AS active_vendors FROM vendors WHERE is_active = true`,
       sql`SELECT count(*)::int AS active_drivers FROM vehicles`,
       sql`
-        SELECT t.*, c.name AS company_name, d.name AS driver_name, v.registration_no AS vehicle_reg
+        SELECT t.*, c.name AS company_name, d.name AS driver_name,
+          d.current_lat AS driver_lat, d.current_lng AS driver_lng, d.is_online AS driver_is_online,
+          COALESCE(
+            v.registration_no,
+            (SELECT v2.registration_no FROM driver_vehicles dv JOIN vehicles v2 ON v2.id = dv.vehicle_id WHERE dv.driver_id = t.driver_id LIMIT 1)
+          ) AS vehicle_reg
         FROM trips t
         LEFT JOIN companies c ON t.company_id = c.id
         LEFT JOIN drivers d ON t.driver_id = d.id
@@ -332,12 +370,16 @@ export async function getDashboardFromNeon(): Promise<any> {
   }
 
   const ts = tripStats[0] || {};
+  const computedCommissionEarned = (allTripFeeRows || []).reduce(
+    (sum: number, row: any) => sum + parseTripFees(row).commissionAmount,
+    0
+  );
   return wrap({
     totalTrips: ts.total_trips || 0,
     totalRevenue: ts.total_revenue || 0,
     activeVendors: vendorStats[0]?.active_vendors || 0,
     activeDrivers: driverStats[0]?.active_drivers || 0,
-    commissionEarned: ts.commission_earned || 0,
+    commissionEarned: computedCommissionEarned,
     driverPayable: ts.driver_payable || 0,
     driverPaid: payoutStats.driverPaid,
     pendingPayouts: payoutStats.pendingPayouts,
@@ -368,6 +410,7 @@ export async function getDashboardFromNeon(): Promise<any> {
 }
 
 function mapTripRow(r: any) {
+  const fees = parseTripFees(r);
   return {
     id: r.id,
     tripNo: r.trip_no,
@@ -383,6 +426,14 @@ function mapTripRow(r: any) {
     passengerPhone: r.passenger_phone,
     pickup: r.pickup,
     drop: r.drop,
+    pickupLat: r.pickup_lat != null ? Number(r.pickup_lat) : undefined,
+    pickupLng: r.pickup_lng != null ? Number(r.pickup_lng) : undefined,
+    dropLat: r.drop_lat != null ? Number(r.drop_lat) : undefined,
+    dropLng: r.drop_lng != null ? Number(r.drop_lng) : undefined,
+    driverLat: r.driver_lat != null ? Number(r.driver_lat) : undefined,
+    driverLng: r.driver_lng != null ? Number(r.driver_lng) : undefined,
+    driverIsOnline: Boolean(r.driver_is_online),
+    statusTimeline: r.status_timeline || undefined,
     scheduledDate:
       r.scheduled_date instanceof Date
         ? r.scheduled_date.toISOString().split('T')[0]
@@ -391,8 +442,10 @@ function mapTripRow(r: any) {
     paymentMethod: r.payment_method || 'VENDOR_WALLET',
     paymentStatus: r.payment_status || 'PAID',
     tripAmount: parseFloat(r.trip_amount || 0),
-    commissionRate: parseFloat(r.commission_rate || 0),
-    commissionAmount: parseFloat(r.commission_amount || 0),
+    commissionRate: parseFloat(r.commission_rate || 6),
+    commissionAmount: fees.commissionAmount,
+    platformFee: fees.platformFee,
+    convenienceFee: fees.convenienceFee,
     driverPayable: parseFloat(r.driver_payable || 0),
     tripStatus: normalizeTripStatus(r.trip_status),
     notes: r.notes || '',
@@ -775,7 +828,12 @@ export async function deleteVehicleInNeon(id: string) {
 export async function getTripsFromNeon(params?: Record<string, any>): Promise<any> {
   try {
     const rows = await sql`
-      SELECT t.*, c.name AS company_name, d.name AS driver_name, v.registration_no AS vehicle_reg
+      SELECT t.*, c.name AS company_name, d.name AS driver_name,
+        d.current_lat AS driver_lat, d.current_lng AS driver_lng, d.is_online AS driver_is_online,
+        COALESCE(
+          v.registration_no,
+          (SELECT v2.registration_no FROM driver_vehicles dv JOIN vehicles v2 ON v2.id = dv.vehicle_id WHERE dv.driver_id = t.driver_id LIMIT 1)
+        ) AS vehicle_reg
       FROM trips t
       LEFT JOIN companies c ON t.company_id = c.id
       LEFT JOIN drivers d ON t.driver_id = d.id
@@ -806,7 +864,12 @@ export async function getTripsFromNeon(params?: Record<string, any>): Promise<an
 
 export async function getTripFromNeon(id: string) {
   const rows = await sql`
-    SELECT t.*, c.name AS company_name, d.name AS driver_name, v.registration_no AS vehicle_reg
+    SELECT t.*, c.name AS company_name, d.name AS driver_name,
+      d.current_lat AS driver_lat, d.current_lng AS driver_lng, d.is_online AS driver_is_online,
+      COALESCE(
+        v.registration_no,
+        (SELECT v2.registration_no FROM driver_vehicles dv JOIN vehicles v2 ON v2.id = dv.vehicle_id WHERE dv.driver_id = t.driver_id LIMIT 1)
+      ) AS vehicle_reg
     FROM trips t
     LEFT JOIN companies c ON t.company_id = c.id
     LEFT JOIN drivers d ON t.driver_id = d.id
@@ -1001,13 +1064,32 @@ export async function processRefundInNeon(id: string) {
 export async function getCommissionsFromNeon(): Promise<any> {
   try {
     const rows = await sql`
-      SELECT cm.*, t.trip_no, c.name AS company_name
-      FROM commissions cm
-      LEFT JOIN trips t ON cm.trip_id = t.id
-      LEFT JOIN companies c ON cm.company_id = c.id
-      ORDER BY cm.created_at DESC
+      SELECT t.id, t.trip_no, t.trip_amount, t.driver_payable, t.commission_amount, t.notes, t.created_at,
+        COALESCE(c.name, 'Atharva Travels') AS company_name
+      FROM trips t
+      LEFT JOIN companies c ON t.company_id = c.id
+      ORDER BY t.created_at DESC
+      LIMIT 200
     `;
-    return wrapList(rows);
+    const list = rows
+      .map((r: any) => {
+        const fees = parseTripFees(r);
+        return {
+          id: `comm_${r.id}`,
+          tripId: String(r.id),
+          tripNo: String(r.trip_no || r.id),
+          companyName: String(r.company_name || 'Atharva Travels'),
+          rate: 6,
+          driverBasePrice: fees.driverBasePrice,
+          platformFee: fees.platformFee,
+          convenienceFee: fees.convenienceFee,
+          amount: fees.commissionAmount,
+          totalTripFare: fees.totalTripFare,
+          createdAt: r.created_at,
+        };
+      })
+      .filter((c: any) => c.amount > 0 || c.driverBasePrice > 0);
+    return wrapList(list);
   } catch {
     return wrapList([]);
   }
