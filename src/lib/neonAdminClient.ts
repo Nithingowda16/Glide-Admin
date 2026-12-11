@@ -988,22 +988,112 @@ export async function getTripFromNeon(id: string) {
 }
 
 export async function createTripInNeon(data: Record<string, any>) {
-  const tripNo = `GLD-${Math.floor(100000 + Math.random() * 900000)}`;
+  const tripNo = data.tripNo || `GLD-${Math.floor(100000 + Math.random() * 900000)}`;
+  let companyId = data.companyId;
+  if (!companyId) {
+    const compRows = await sql`SELECT id FROM companies WHERE coalesce(is_archived, false) = false ORDER BY created_at ASC LIMIT 1`;
+    companyId = compRows[0]?.id || null;
+  }
+  const scheduledDate = data.scheduledDate || new Date().toISOString().split('T')[0];
+  const rawTime = data.scheduledTime || '10:00';
+  const timeWithSec = rawTime.length === 5 ? `${rawTime}:00` : rawTime;
+  const statusTimelineJson = data.statusTimeline ? JSON.stringify(data.statusTimeline) : null;
+
   const rows = await sql`
     INSERT INTO trips (
       trip_no, source, company_id, service_type, passenger_name, passenger_phone,
-      pickup, drop, scheduled_date, scheduled_time, trip_amount, trip_status, payment_status, notes, vendor_hidden
+      pickup, drop, pickup_lat, pickup_lng, drop_lat, drop_lng,
+      pickup_place_id, drop_place_id,
+      scheduled_date, scheduled_time, trip_amount, trip_status, payment_status,
+      notes, status_timeline, vendor_hidden
     )
     VALUES (
-      ${tripNo}, 'ADMIN', ${data.companyId}, ${data.serviceType || 'RAC'},
-      ${data.passengerName}, ${data.passengerPhone}, ${data.pickup}, ${data.drop},
-      ${data.scheduledDate || new Date().toISOString().split('T')[0]},
-      ${data.scheduledTime || '10:00'}, ${data.tripAmount || 0},
-      'CONFIRMED', 'PAID', ${data.notes || ''}, true
+      ${tripNo}, 'ADMIN', ${companyId}, ${data.serviceType || 'RAC'},
+      ${data.passengerName || 'Passenger'}, ${data.passengerPhone || '0000000000'},
+      ${data.pickup || 'Pickup Location'}, ${data.drop || 'Drop Location'},
+      ${data.pickupLat ?? null}, ${data.pickupLng ?? null},
+      ${data.dropLat ?? null}, ${data.dropLng ?? null},
+      ${data.pickupPlaceId ?? null}, ${data.dropPlaceId ?? null},
+      ${scheduledDate}, ${timeWithSec}, ${Number(data.tripAmount) || 0},
+      ${data.tripStatus || 'CONFIRMED'}, 'PAID',
+      ${data.notes || ''}, ${statusTimelineJson}::jsonb, true
     )
     RETURNING *
   `;
   return wrap(mapTripRow(rows[0]));
+}
+
+export interface CorporateEmployeeRecord {
+  id: string;
+  name: string;
+  phone: string;
+  company: string;
+  address: string;
+  lat: number;
+  lng: number;
+  department?: string;
+  gender?: 'MALE' | 'FEMALE';
+  loginTime?: string;
+  logoutTime?: string;
+}
+
+export async function fetchCorporateEmployeesFromNeon(): Promise<CorporateEmployeeRecord[]> {
+  try {
+    const rows = await sql`
+      SELECT id, name, phone, address, lat, lng, department, gender, login_time, logout_time
+      FROM corporate_employees
+      ORDER BY created_at DESC
+    `;
+    return rows.map((r: any) => ({
+      id: String(r.id),
+      name: String(r.name || ''),
+      phone: String(r.phone || ''),
+      company: 'Company Office',
+      address: String(r.address || ''),
+      lat: Number(r.lat) || 12.9298,
+      lng: Number(r.lng) || 77.6743,
+      department: r.department || 'General',
+      gender: (r.gender || 'FEMALE') as 'MALE' | 'FEMALE',
+      loginTime: r.login_time ? String(r.login_time) : undefined,
+      logoutTime: r.logout_time ? String(r.logout_time) : undefined,
+    }));
+  } catch (err) {
+    console.warn('Neon DB fetchCorporateEmployees failed:', err);
+    return [];
+  }
+}
+
+export async function bulkInsertCorporateEmployeesInNeon(employees: CorporateEmployeeRecord[]): Promise<void> {
+  if (!employees.length) return;
+  const compRows = await sql`SELECT id FROM companies WHERE coalesce(is_archived, false) = false ORDER BY created_at ASC LIMIT 1`;
+  const defaultCompanyId = compRows[0]?.id || null;
+  for (const emp of employees) {
+    try {
+      await sql`
+        INSERT INTO corporate_employees (
+          id, company_id, name, phone, address, lat, lng, department, gender, login_time, logout_time, created_at, updated_at
+        ) VALUES (
+          ${emp.id}, ${defaultCompanyId}, ${emp.name}, ${emp.phone}, ${emp.address},
+          ${emp.lat || 12.9298}, ${emp.lng || 77.6743}, ${emp.department || 'General'},
+          ${emp.gender || 'FEMALE'}, ${emp.loginTime || null}, ${emp.logoutTime || null},
+          NOW(), NOW()
+        )
+        ON CONFLICT (id) DO UPDATE SET
+          name = EXCLUDED.name,
+          phone = EXCLUDED.phone,
+          address = EXCLUDED.address,
+          lat = EXCLUDED.lat,
+          lng = EXCLUDED.lng,
+          department = EXCLUDED.department,
+          gender = EXCLUDED.gender,
+          login_time = EXCLUDED.login_time,
+          logout_time = EXCLUDED.logout_time,
+          updated_at = NOW()
+      `;
+    } catch (err) {
+      console.warn('Neon DB insertCorporateEmployee failed:', err);
+    }
+  }
 }
 
 export async function updateTripInNeon(id: string, data: Record<string, any>) {

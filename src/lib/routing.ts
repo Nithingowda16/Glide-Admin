@@ -677,3 +677,157 @@ export function buildEmployeePinDivIconHtml(
     </div>
   `
 }
+
+const adminGeocodeCache = new Map<string, { lat: number; lng: number }>()
+
+export async function resolveExactMapCoords(
+  maps: any,
+  address: string,
+  storedLat?: number,
+  storedLng?: number
+): Promise<{ lat: number; lng: number; displayName: string }> {
+  if (
+    storedLat != null &&
+    storedLng != null &&
+    Number.isFinite(storedLat) &&
+    Number.isFinite(storedLng) &&
+    (storedLat !== 0 || storedLng !== 0)
+  ) {
+    return { lat: storedLat, lng: storedLng, displayName: address }
+  }
+
+  const clean = (address || '').trim()
+  if (!clean) {
+    const fb = resolveBengaluruCoords(address)
+    return { lat: fb.lat, lng: fb.lng, displayName: fb.displayName }
+  }
+
+  const cached = adminGeocodeCache.get(clean.toLowerCase())
+  if (cached) {
+    return { ...cached, displayName: clean }
+  }
+
+  if (maps?.Geocoder) {
+    try {
+      const geocoder = new maps.Geocoder()
+      const query =
+        clean.toLowerCase().includes('bengaluru') || clean.toLowerCase().includes('bangalore')
+          ? clean
+          : `${clean}, Bengaluru, Karnataka, India`
+      const loc = await new Promise<{ lat: number; lng: number } | null>((resolve) => {
+        geocoder.geocode({ address: query }, (results: any[], status: string) => {
+          if (status === 'OK' && results && results[0]?.geometry?.location) {
+            resolve({
+              lat: results[0].geometry.location.lat(),
+              lng: results[0].geometry.location.lng(),
+            })
+          } else {
+            resolve(null)
+          }
+        })
+      })
+      if (loc) {
+        adminGeocodeCache.set(clean.toLowerCase(), loc)
+        return { ...loc, displayName: clean }
+      }
+    } catch {
+      // ignore geocoder failure and fall back
+    }
+  }
+
+  const fb = resolveBengaluruCoords(clean)
+  return { lat: fb.lat, lng: fb.lng, displayName: fb.displayName }
+}
+
+export function computeEtsBaseFare(
+  distanceKm: number,
+  vehicle: 'SEDAN' | 'SUV'
+): number {
+  const km = Math.max(0, Number(distanceKm) || 0)
+  const isSuv = vehicle === 'SUV'
+  if (km <= 10) return isSuv ? 700 : 500
+  if (km <= 20) return isSuv ? 800 : 600
+  if (km <= 30) return isSuv ? 900 : 700
+  if (km <= 40) return isSuv ? 1000 : 800
+  return isSuv ? 1100 : 900
+}
+
+export interface SavedCompanyLocation {
+  companyName: string
+  address: string
+  lat: number | null
+  lng: number | null
+  updatedAt?: number
+}
+
+export function getSavedCompanyLocation(): SavedCompanyLocation | null {
+  return null
+}
+
+export function extractCoordinatesFromGeoCode(input: string): { lat: number; lng: number } | null {
+  if (!input) return null
+  let clean = input.trim()
+
+  for (let i = 0; i < 3; i++) {
+    try {
+      if (clean.includes('%')) {
+        clean = decodeURIComponent(clean)
+      } else {
+        break
+      }
+    } catch {}
+  }
+
+  const dmsRegex = /(\d{1,3})[°\s]+(\d{1,2})['\s]+([\d.]+)(?:["'″”\s]*)([NSEWnsew])[\s,]+(\d{1,3})[°\s]+(\d{1,2})['\s]+([\d.]+)(?:["'″”\s]*)([NSEWnsew])/i
+  const dmsMatch = clean.match(dmsRegex)
+  if (dmsMatch) {
+    let lat = parseFloat(dmsMatch[1]) + parseFloat(dmsMatch[2]) / 60 + parseFloat(dmsMatch[3]) / 3600
+    if (dmsMatch[4].toUpperCase() === 'S') lat = -lat
+    let lng = parseFloat(dmsMatch[5]) + parseFloat(dmsMatch[6]) / 60 + parseFloat(dmsMatch[7]) / 3600
+    if (dmsMatch[8].toUpperCase() === 'W') lng = -lng
+    return { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) }
+  }
+
+  const singleDms = /([+-]?\d{1,3})[°\s]+(\d{1,2})['\s]+([\d.]+)(?:["'″”\s]*)([NSEWnsew])?/gi
+  const matches = [...clean.matchAll(singleDms)]
+  if (matches.length >= 2) {
+    const m1 = matches[0]
+    const m2 = matches[1]
+    let lat = parseFloat(m1[1]) + parseFloat(m1[2]) / 60 + parseFloat(m1[3]) / 3600
+    if (m1[4] && m1[4].toUpperCase() === 'S') lat = -lat
+    let lng = parseFloat(m2[1]) + parseFloat(m2[2]) / 60 + parseFloat(m2[3]) / 3600
+    if (m2[4] && m2[4].toUpperCase() === 'W') lng = -lng
+    return { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) }
+  }
+
+  const placeMatch = clean.match(/\/place\/(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)/)
+  if (placeMatch) {
+    return { lat: parseFloat(placeMatch[1]), lng: parseFloat(placeMatch[2]) }
+  }
+
+  const internalMatch = clean.match(/!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/)
+  if (internalMatch) {
+    return { lat: parseFloat(internalMatch[1]), lng: parseFloat(internalMatch[2]) }
+  }
+
+  const atMatch = clean.match(/@(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)/)
+  if (atMatch) {
+    return { lat: parseFloat(atMatch[1]), lng: parseFloat(atMatch[2]) }
+  }
+
+  const qMatch = clean.match(/[?&](?:q|ll|query|destination|daddr|saddr|center)=(-?\d{1,2}\.\d+)[,%20\+]+(-?\d{1,3}\.\d+)/)
+  if (qMatch) {
+    return { lat: parseFloat(qMatch[1]), lng: parseFloat(qMatch[2]) }
+  }
+
+  const rawMatch = clean.match(/([-+]?\d{1,2}\.\d+)[,\s]+([-+]?\d{1,3}\.\d+)/)
+  if (rawMatch) {
+    const lat = parseFloat(rawMatch[1])
+    const lng = parseFloat(rawMatch[2])
+    if (lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+      return { lat, lng }
+    }
+  }
+
+  return null
+}

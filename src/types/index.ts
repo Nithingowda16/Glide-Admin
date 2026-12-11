@@ -75,7 +75,7 @@ export interface Vehicle {
   driver?: { id: string; name: string };
 }
 
-export type ServiceType = 'RAC' | 'EMERGENCY' | 'OUTSTATION' | 'PACKAGE';
+export type ServiceType = 'RAC' | 'ETS' | 'EMERGENCY' | 'OUTSTATION' | 'PACKAGE';
 export type TripStatus =
   | 'PENDING'
   | 'ACCEPTED'

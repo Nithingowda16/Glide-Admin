@@ -8,9 +8,10 @@ import { SearchBar } from '../components/ui/SearchBar';
 import { Modal } from '../components/ui/Modal';
 import { Drawer } from '../components/ui/Drawer';
 import { formatCurrency, formatDate, formatDateTime } from '../lib/utils';
-import { Trip, ServiceType, TripStatus } from '../types';
+import { Trip, TripStatus } from '../types';
 import {
   Plus,
+  Car,
   Route,
   MapPin,
   Calendar,
@@ -25,6 +26,8 @@ import {
   Navigation,
 } from 'lucide-react';
 import { RouteMap } from '../components/ui/RouteMap';
+import { CreateTripModal } from '../components/trips/CreateTripModal';
+import { CreateETSTripView } from '../components/trips/CreateETSTripView';
 import toast from 'react-hot-toast';
 
 export const Trips: React.FC = () => {
@@ -35,7 +38,8 @@ export const Trips: React.FC = () => {
   const [page, setPage] = useState(1);
 
   // Modals & Drawers
-  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isRentACabOpen, setIsRentACabOpen] = useState(false);
+  const [isCreateETSOpen, setIsCreateETSOpen] = useState(false);
   const [detailTrip, setDetailTrip] = useState<Trip | null>(null);
   const [mapTrip, setMapTrip] = useState<Trip | null>(null);
   const [assignTrip, setAssignTrip] = useState<Trip | null>(null);
@@ -58,35 +62,9 @@ export const Trips: React.FC = () => {
     },
   });
 
-  // Form State
-  const [formData, setFormData] = useState({
-    serviceType: 'RAC' as ServiceType,
-    passengerName: '',
-    passengerPhone: '',
-    pickup: '',
-    drop: '',
-    scheduledDate: new Date().toISOString().split('T')[0],
-    scheduledTime: '10:00',
-    tripAmount: 1500,
-    companyId: '',
-    driverId: '',
-    vehicleId: '',
-    notes: '',
-  });
-
-  const { data: companiesData } = useQuery({
-    queryKey: ['companiesList'],
-    queryFn: () => adminApi.getCompanies({ limit: 100 }),
-  });
-
   const { data: driversData } = useQuery({
     queryKey: ['driversList'],
     queryFn: () => adminApi.getDrivers({ limit: 100 }),
-  });
-
-  const { data: vehiclesData } = useQuery({
-    queryKey: ['vehiclesList'],
-    queryFn: () => adminApi.getVehicles({ limit: 100 }),
   });
 
   const { data, isLoading } = useQuery({
@@ -106,33 +84,6 @@ export const Trips: React.FC = () => {
   const trips: Trip[] = data?.data?.data || [];
   const total = data?.data?.total || 0;
   const totalPages = data?.data?.totalPages || 1;
-
-  const createMutation = useMutation({
-    mutationFn: (data: typeof formData) => adminApi.createTrip(data),
-    onSuccess: () => {
-      toast.success('Trip created and dispatched');
-      queryClient.invalidateQueries({ queryKey: ['trips'] });
-      setIsCreateOpen(false);
-      resetForm();
-    },
-  });
-
-  const resetForm = () => {
-    setFormData({
-      serviceType: 'RAC',
-      passengerName: '',
-      passengerPhone: '',
-      pickup: '',
-      drop: '',
-      scheduledDate: new Date().toISOString().split('T')[0],
-      scheduledTime: '10:00',
-      tripAmount: 1500,
-      companyId: '',
-      driverId: '',
-      vehicleId: '',
-      notes: '',
-    });
-  };
 
   const columns: Column<Trip>[] = [
     {
@@ -256,6 +207,18 @@ export const Trips: React.FC = () => {
     },
   ];
 
+  if (isCreateETSOpen) {
+    return (
+      <CreateETSTripView
+        onBack={() => setIsCreateETSOpen(false)}
+        onTripCreated={() => {
+          queryClient.invalidateQueries({ queryKey: ['trips'] });
+          setIsCreateETSOpen(false);
+        }}
+      />
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -265,16 +228,22 @@ export const Trips: React.FC = () => {
             Manage advance bookings, fleet assignments, schedule changes, and passenger itineraries
           </p>
         </div>
-        <button
-          onClick={() => {
-            resetForm();
-            setIsCreateOpen(true);
-          }}
-          className="btn-primary"
-        >
-          <Plus size={16} />
-          Create Admin Trip
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            onClick={() => setIsRentACabOpen(true)}
+            className="btn-primary"
+          >
+            <Car size={16} />
+            Rent A Cab
+          </button>
+          <button
+            onClick={() => setIsCreateETSOpen(true)}
+            className="btn-primary bg-emerald-600 hover:bg-emerald-700 border-emerald-600"
+          >
+            <Plus size={16} />
+            Create ETS Trip
+          </button>
+        </div>
       </div>
 
       {/* Filters and Search */}
@@ -337,191 +306,11 @@ export const Trips: React.FC = () => {
         emptyMessage="Dispatch new trips or adjust filter selections."
       />
 
-      {/* Create Trip Modal */}
-      <Modal
-        isOpen={isCreateOpen}
-        onClose={() => {
-          setIsCreateOpen(false);
-          resetForm();
-        }}
-        title="Create Platform Dispatch Trip"
-        size="lg"
-        footer={
-          <>
-            <button
-              onClick={() => {
-                setIsCreateOpen(false);
-                resetForm();
-              }}
-              className="btn-secondary"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={() => createMutation.mutate(formData)}
-              disabled={createMutation.isPending}
-              className="btn-primary"
-            >
-              Book & Dispatch
-            </button>
-          </>
-        }
-      >
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="label">Service Category *</label>
-              <select
-                className="select-field"
-                value={formData.serviceType}
-                onChange={(e) =>
-                  setFormData({ ...formData, serviceType: e.target.value as ServiceType })
-                }
-              >
-                <option value="RAC">RAC (Rental AC Cabs)</option>
-                <option value="EMERGENCY">Emergency Transport</option>
-                <option value="OUTSTATION">Outstation Inter-city</option>
-                <option value="PACKAGE">Package Delivery</option>
-              </select>
-            </div>
-            <div>
-              <label className="label">Trip Fare Amount (₹) *</label>
-              <input
-                type="number"
-                className="input-field"
-                value={formData.tripAmount}
-                onChange={(e) =>
-                  setFormData({ ...formData, tripAmount: parseFloat(e.target.value) || 0 })
-                }
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="label">Passenger Full Name *</label>
-              <input
-                type="text"
-                className="input-field"
-                placeholder="e.g. Ananya Roy"
-                value={formData.passengerName}
-                onChange={(e) => setFormData({ ...formData, passengerName: e.target.value })}
-              />
-            </div>
-            <div>
-              <label className="label">Passenger Contact Phone *</label>
-              <input
-                type="tel"
-                className="input-field"
-                placeholder="+91 99887 76655"
-                value={formData.passengerPhone}
-                onChange={(e) => setFormData({ ...formData, passengerPhone: e.target.value })}
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="label">Pickup Location *</label>
-            <input
-              type="text"
-              className="input-field"
-              placeholder="Detailed pickup address or landmark"
-              value={formData.pickup}
-              onChange={(e) => setFormData({ ...formData, pickup: e.target.value })}
-            />
-          </div>
-
-          <div>
-            <label className="label">Drop Location *</label>
-            <input
-              type="text"
-              className="input-field"
-              placeholder="Detailed drop destination"
-              value={formData.drop}
-              onChange={(e) => setFormData({ ...formData, drop: e.target.value })}
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="label">Scheduled Date *</label>
-              <input
-                type="date"
-                className="input-field"
-                value={formData.scheduledDate}
-                onChange={(e) => setFormData({ ...formData, scheduledDate: e.target.value })}
-              />
-            </div>
-            <div>
-              <label className="label">Scheduled Time *</label>
-              <input
-                type="time"
-                className="input-field"
-                value={formData.scheduledTime}
-                onChange={(e) => setFormData({ ...formData, scheduledTime: e.target.value })}
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-3">
-            <div>
-              <label className="label">Transport Partner *</label>
-              <select
-                className="select-field"
-                value={formData.companyId}
-                onChange={(e) => setFormData({ ...formData, companyId: e.target.value })}
-              >
-                <option value="">Select Vendor...</option>
-                {companiesData?.data?.data?.map((c: any) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="label">Assigned Driver</label>
-              <select
-                className="select-field"
-                value={formData.driverId}
-                onChange={(e) => setFormData({ ...formData, driverId: e.target.value })}
-              >
-                <option value="">Select Driver...</option>
-                {driversData?.data?.data?.map((d: any) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="label">Assigned Vehicle</label>
-              <select
-                className="select-field"
-                value={formData.vehicleId}
-                onChange={(e) => setFormData({ ...formData, vehicleId: e.target.value })}
-              >
-                <option value="">Select Vehicle...</option>
-                {vehiclesData?.data?.data?.map((v: any) => (
-                  <option key={v.id} value={v.id}>
-                    {v.registrationNo}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div>
-            <label className="label">Special Instructions / Dispatch Notes</label>
-            <textarea
-              className="input-field resize-none h-16"
-              placeholder="Any route notes, luggage instructions, etc."
-              value={formData.notes}
-              onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-            />
-          </div>
-        </div>
-      </Modal>
+      {/* Rent A Cab Modal */}
+      <CreateTripModal
+        isOpen={isRentACabOpen}
+        onClose={() => setIsRentACabOpen(false)}
+      />
 
       {/* Trip Detail Drawer */}
       <Drawer
