@@ -283,8 +283,9 @@ export async function getDashboardFromNeon(): Promise<any> {
           coalesce(sum(trip_amount::numeric), 0)::float AS total_revenue,
           coalesce(sum(driver_payable::numeric), 0)::float AS driver_payable
         FROM trips
+        WHERE COALESCE(admin_hidden, false) = false
       `,
-      sql`SELECT trip_amount, driver_payable, commission_amount, notes FROM trips`,
+      sql`SELECT trip_amount, driver_payable, commission_amount, notes FROM trips WHERE COALESCE(admin_hidden, false) = false`,
       sql`SELECT count(*)::int AS active_vendors FROM vendors WHERE is_active = true`,
       sql`SELECT count(*)::int AS active_drivers FROM vehicles`,
       sql`
@@ -298,6 +299,7 @@ export async function getDashboardFromNeon(): Promise<any> {
         LEFT JOIN companies c ON t.company_id = c.id
         LEFT JOIN drivers d ON t.driver_id = d.id
         LEFT JOIN vehicles v ON t.vehicle_id = v.id
+        WHERE COALESCE(t.admin_hidden, false) = false
         ORDER BY t.created_at DESC
         LIMIT 8
       `,
@@ -838,6 +840,7 @@ export async function getTripsFromNeon(params?: Record<string, any>): Promise<an
       LEFT JOIN companies c ON t.company_id = c.id
       LEFT JOIN drivers d ON t.driver_id = d.id
       LEFT JOIN vehicles v ON t.vehicle_id = v.id
+      WHERE COALESCE(t.admin_hidden, false) = false
       ORDER BY t.created_at DESC
     `;
     let mapped = rows.map(mapTripRow);
@@ -1068,6 +1071,7 @@ export async function getCommissionsFromNeon(): Promise<any> {
         COALESCE(c.name, 'Atharva Travels') AS company_name
       FROM trips t
       LEFT JOIN companies c ON t.company_id = c.id
+      WHERE COALESCE(t.admin_hidden, false) = false
       ORDER BY t.created_at DESC
       LIMIT 200
     `;
