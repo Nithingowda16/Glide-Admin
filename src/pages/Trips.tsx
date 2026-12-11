@@ -35,6 +35,7 @@ export const Trips: React.FC = () => {
   // Modals & Drawers
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [detailTrip, setDetailTrip] = useState<Trip | null>(null);
+  const [mapTrip, setMapTrip] = useState<Trip | null>(null);
 
   // Form State
   const [formData, setFormData] = useState({
@@ -150,21 +151,19 @@ export const Trips: React.FC = () => {
     },
     {
       key: 'route',
-      header: 'Route & Schedule',
+      header: 'Route',
       render: (t) => (
-        <div className="text-xs max-w-xs space-y-0.5">
-          <p className="text-slate-800 font-medium truncate flex items-center gap-1">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
-            {t.pickup}
-          </p>
-          <p className="text-slate-500 truncate flex items-center gap-1">
-            <span className="w-1.5 h-1.5 rounded-full bg-red-500 inline-block" />
-            {t.drop}
-          </p>
-          <p className="text-[11px] text-slate-400">
-            {t.scheduledDate} at {t.scheduledTime}
-          </p>
-        </div>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setMapTrip(t);
+          }}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-xs font-semibold transition-colors"
+        >
+          <Navigation size={12} />
+          <span>View Route</span>
+        </button>
       ),
     },
     {
@@ -649,6 +648,65 @@ export const Trips: React.FC = () => {
           </div>
         )}
       </Drawer>
+      {/* View Route Google Maps Modal */}
+      <Modal
+        isOpen={!!mapTrip}
+        onClose={() => setMapTrip(null)}
+        title={mapTrip ? `Route Map — ${mapTrip.tripNo}` : 'Route Map'}
+        size="lg"
+      >
+        {mapTrip && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between text-xs text-slate-600">
+              <span>
+                {mapTrip.scheduledDate} at {mapTrip.scheduledTime}
+              </span>
+              <a
+                href={`https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(
+                  mapTrip.pickupLat != null && mapTrip.pickupLng != null
+                    ? `${mapTrip.pickupLat},${mapTrip.pickupLng}`
+                    : mapTrip.pickup
+                )}&destination=${encodeURIComponent(
+                  mapTrip.dropLat != null && mapTrip.dropLng != null
+                    ? `${mapTrip.dropLat},${mapTrip.dropLng}`
+                    : mapTrip.drop || mapTrip.pickup
+                )}&travelmode=driving`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold"
+              >
+                <Navigation size={12} />
+                <span>Open in Google Maps</span>
+              </a>
+            </div>
+            <RouteMap
+              pickup={mapTrip.pickup}
+              drop={mapTrip.drop}
+              pickupLat={mapTrip.pickupLat}
+              pickupLng={mapTrip.pickupLng}
+              dropLat={mapTrip.dropLat}
+              dropLng={mapTrip.dropLng}
+              driverLat={mapTrip.driverLat}
+              driverLng={mapTrip.driverLng}
+              driverIsOnline={mapTrip.driverIsOnline}
+              serviceType={mapTrip.serviceType}
+              notes={mapTrip.notes}
+              statusTimeline={mapTrip.statusTimeline}
+              height="360px"
+            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-1">
+                <p className="font-bold text-emerald-800">Pickup Location</p>
+                <p className="text-slate-800 font-medium">{mapTrip.pickup}</p>
+              </div>
+              <div className="p-3 rounded-xl bg-rose-50/70 border border-rose-200 space-y-1">
+                <p className="font-bold text-rose-800">Drop Location</p>
+                <p className="text-slate-800 font-medium">{mapTrip.drop || 'As Directed'}</p>
+              </div>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };
