@@ -148,14 +148,14 @@ export const adminApi = {
   retryPayout: (id: string) => neonAdmin.retryPayoutInNeon(id),
 
   // Reports
-  getTripReport: (_params?: Record<string, unknown>) =>
-    neonAdmin.getTripReportFromNeon(),
-  getFinancialReport: (_params?: Record<string, unknown>) =>
-    neonAdmin.getFinancialReportFromNeon(),
-  getVendorReport: (_params?: Record<string, unknown>) =>
-    neonAdmin.getVendorReportFromNeon(),
-  getDriverReport: (_params?: Record<string, unknown>) =>
-    neonAdmin.getDriverReportFromNeon(),
+  getTripReport: (params?: Record<string, unknown>) =>
+    neonAdmin.getTripReportFromNeon(params),
+  getFinancialReport: (params?: Record<string, unknown>) =>
+    neonAdmin.getFinancialReportFromNeon(params),
+  getVendorReport: (params?: Record<string, unknown>) =>
+    neonAdmin.getVendorReportFromNeon(params),
+  getDriverReport: (params?: Record<string, unknown>) =>
+    neonAdmin.getDriverReportFromNeon(params),
 
   // Notifications
   getNotifications: (_params?: Record<string, unknown>) =>

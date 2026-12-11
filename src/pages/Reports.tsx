@@ -8,8 +8,15 @@ import toast from 'react-hot-toast';
 
 export const Reports: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'trips' | 'financial' | 'vendors' | 'drivers'>('trips');
-  const [startDate, setStartDate] = useState('2026-11-01');
-  const [endDate, setEndDate] = useState('2026-11-30');
+  const [startDate, setStartDate] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+  });
+  const [endDate, setEndDate] = useState(() => {
+    const now = new Date();
+    const last = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    return `${last.getFullYear()}-${String(last.getMonth() + 1).padStart(2, '0')}-${String(last.getDate()).padStart(2, '0')}`;
+  });
 
   // Queries
   const { data: tripReportsData, isLoading: tripsLoading } = useQuery({
@@ -130,7 +137,7 @@ export const Reports: React.FC = () => {
             { key: 'period', header: 'Date', sortable: true },
             { key: 'totalTrips', header: 'Total Trips', sortable: true },
             { key: 'racTrips', header: 'RAC Cabs' },
-            { key: 'emergencyTrips', header: 'Emergency' },
+            { key: 'etsTrips', header: 'ETS' },
             { key: 'outstationTrips', header: 'Outstation' },
             { key: 'packageTrips', header: 'Package' },
             {
@@ -161,7 +168,7 @@ export const Reports: React.FC = () => {
             },
             {
               key: 'commissionEarned',
-              header: 'Platform Commission (10%)',
+              header: 'Platform Commission (₹5 + 6%)',
               render: (r: any) => (
                 <span className="font-semibold text-amber-600">{formatCurrency(r.commissionEarned)}</span>
               ),

@@ -1352,42 +1352,167 @@ export async function getCustomerMetricsFromNeon() {
 // 8. REPORTS, NOTIFICATIONS, AUDIT LOGS, SETTINGS
 // =========================================================================
 
-export async function getTripReportFromNeon(): Promise<any> {
-  const rows = await sql`
-    SELECT service_type, count(*)::int AS count, coalesce(sum(trip_amount::numeric), 0)::float AS revenue
-    FROM trips
-    GROUP BY service_type
-  `;
-  return wrapList(rows);
+function extractTripDay(r: any): string {
+  if (r.scheduled_date instanceof Date) {
+    return r.scheduled_date.toISOString().split('T')[0];
+  }
+  const sd = String(r.scheduled_date || '').split('T')[0];
+  if (/^\d{4}-\d{2}-\d{2}$/.test(sd)) return sd;
+  if (r.created_at instanceof Date) return r.created_at.toISOString().split('T')[0];
+  return String(r.created_at || '').split('T')[0] || new Date().toISOString().split('T')[0];
 }
 
-export async function getFinancialReportFromNeon(): Promise<any> {
+async function fetchReportTrips(params?: Record<string, any>) {
   const rows = await sql`
-    SELECT type, count(*)::int AS count, coalesce(sum(amount::numeric), 0)::float AS total
-    FROM wallet_transactions
-    GROUP BY type
+    SELECT t.*, COALESCE(c.name, 'Atharva Travels') AS company_name, d.name AS driver_name
+    FROM trips t
+    LEFT JOIN companies c ON t.company_id = c.id
+    LEFT JOIN drivers d ON t.driver_id = d.id
+    WHERE COALESCE(t.admin_hidden, false) = false
+    ORDER BY t.created_at DESC
   `;
-  return wrapList(rows);
+  const start = params?.startDate ? String(params.startDate) : '';
+  const end = params?.endDate ? String(params.endDate) : '';
+  return rows.filter((r: any) => {
+    const day = extractTripDay(r);
+    if (start && day < start) return false;
+    if (end && day > end) return false;
+    return true;
+  });
 }
 
-export async function getVendorReportFromNeon(): Promise<any> {
-  const rows = await sql`
-    SELECT c.name, count(t.id)::int AS trips, coalesce(sum(t.trip_amount::numeric), 0)::float AS revenue
-    FROM companies c
-    LEFT JOIN trips t ON t.company_id = c.id
-    GROUP BY c.id, c.name
-  `;
-  return wrapList(rows);
+export async function getTripReportFromNeon(params?: Record<string, any>): Promise<any> {
+  try {
+    const rows = await fetchReportTrips(params);
+    const byDay = new Map<string, any>();
+    rows.forEach((r: any) => {
+      const period = extractTripDay(r);
+      const entry = byDay.get(period) || {
+        period,
+        totalTrips: 0,
+        racTrips: 0,
+        etsTrips: 0,
+        outstationTrips: 0,
+        packageTrips: 0,
+        grossFare: 0,
+      };
+      const svc = String(r.service_type || 'RAC').toUpperCase();
+      entry.totalTrips += 1;
+      if (svc === 'ETS') entry.etsTrips += 1;
+      else if (svc === 'OUTSTATION') entry.outstationTrips += 1;
+      else if (svc === 'PACKAGE') entry.packageTrips += 1;
+      else entry.racTrips += 1;
+      entry.grossFare += parseFloat(r.trip_amount || 0);
+      byDay.set(period, entry);
+    });
+    return wrapList(Array.from(byDay.values()).sort((a, b) => b.period.localeCompare(a.period)));
+  } catch {
+    return wrapList([]);
+  }
 }
 
-export async function getDriverReportFromNeon(): Promise<any> {
-  const rows = await sql`
-    SELECT d.name, count(t.id)::int AS trips, coalesce(sum(t.driver_payable::numeric), 0)::float AS earnings
-    FROM drivers d
-    LEFT JOIN trips t ON t.driver_id = d.id
-    GROUP BY d.id, d.name
-  `;
-  return wrapList(rows);
+export async function getFinancialReportFromNeon(params?: Record<string, any>): Promise<any> {
+  try {
+    const rows = await fetchReportTrips(params);
+    const byDay = new Map<string, any>();
+    rows.forEach((r: any) => {
+      const period = extractTripDay(r);
+      const fees = parseTripFees(r);
+      const st = String(r.trip_status || '').toUpperCase();
+      const isCompleted = ['COMPLETED', 'TRIP_COMPLETED'].includes(st);
+      const isCancelled = st === 'CANCELLED';
+      const entry = byDay.get(period) || {
+        period,
+        grossVolume: 0,
+        commissionEarned: 0,
+        driverPayables: 0,
+        payoutsSettled: 0,
+        pendingPayouts: 0,
+      };
+      entry.grossVolume += parseFloat(r.trip_amount || 0);
+      entry.commissionEarned += fees.commissionAmount;
+      entry.driverPayables += fees.driverBasePrice;
+      if (isCompleted) entry.payoutsSettled += fees.driverBasePrice;
+      else if (!isCancelled) entry.pendingPayouts += fees.driverBasePrice;
+      byDay.set(period, entry);
+    });
+    return wrapList(Array.from(byDay.values()).sort((a, b) => b.period.localeCompare(a.period)));
+  } catch {
+    return wrapList([]);
+  }
+}
+
+export async function getVendorReportFromNeon(params?: Record<string, any>): Promise<any> {
+  try {
+    const [rows, walletRows] = await Promise.all([
+      fetchReportTrips(params),
+      sql`
+        SELECT w.balance, w.entity_id, COALESCE(vc.name, c.name, 'Atharva Travels') AS entity_name
+        FROM wallets w
+        LEFT JOIN vendors v ON w.entity_id = v.id
+        LEFT JOIN companies vc ON v.company_id = vc.id
+        LEFT JOIN companies c ON w.entity_id = c.id
+      `,
+    ]);
+    const walletByName = new Map<string, number>();
+    walletRows.forEach((w: any) => {
+      walletByName.set(String(w.entity_name || 'Atharva Travels'), parseFloat(w.balance || 0));
+    });
+    const byVendor = new Map<string, any>();
+    rows.forEach((r: any) => {
+      const name = String(r.company_name || 'Atharva Travels');
+      const fees = parseTripFees(r);
+      const entry = byVendor.get(name) || {
+        vendorName: name,
+        vendorCode: String(r.company_id || 'ATHARVA').slice(0, 8).toUpperCase(),
+        totalTrips: 0,
+        totalVolume: 0,
+        commissionContributed: 0,
+        walletBalance: walletByName.get(name) ?? walletByName.get('Atharva Travels') ?? 0,
+      };
+      entry.totalTrips += 1;
+      entry.totalVolume += parseFloat(r.trip_amount || 0);
+      entry.commissionContributed += fees.commissionAmount;
+      byVendor.set(name, entry);
+    });
+    return wrapList(Array.from(byVendor.values()));
+  } catch {
+    return wrapList([]);
+  }
+}
+
+export async function getDriverReportFromNeon(params?: Record<string, any>): Promise<any> {
+  try {
+    const rows = await fetchReportTrips(params);
+    const byDriver = new Map<string, any>();
+    rows.forEach((r: any) => {
+      if (!r.driver_id) return;
+      const key = String(r.driver_id);
+      const fees = parseTripFees(r);
+      const st = String(r.trip_status || '').toUpperCase();
+      const isCompleted = ['COMPLETED', 'TRIP_COMPLETED'].includes(st);
+      const isCancelled = st === 'CANCELLED';
+      const entry = byDriver.get(key) || {
+        driverName: String(r.driver_name || 'Driver'),
+        company: String(r.company_name || 'Atharva Travels'),
+        tripsDone: 0,
+        totalEarned: 0,
+        paidOut: 0,
+        payable: 0,
+      };
+      if (isCompleted) {
+        entry.tripsDone += 1;
+        entry.paidOut += fees.driverBasePrice;
+      } else if (!isCancelled) {
+        entry.payable += fees.driverBasePrice;
+      }
+      entry.totalEarned += fees.driverBasePrice;
+      byDriver.set(key, entry);
+    });
+    return wrapList(Array.from(byDriver.values()));
+  } catch {
+    return wrapList([]);
+  }
 }
 
 export async function getNotificationsFromNeon(): Promise<any> {
