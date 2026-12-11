@@ -643,6 +643,34 @@ export async function getDriversFromNeon(): Promise<any> {
   );
 }
 
+export async function getOnlineDriversFromNeon(): Promise<any[]> {
+  try {
+    const rows = await sql`
+      SELECT d.id, d.name, d.phone, d.current_lat, d.current_lng, d.last_location_at, d.is_online,
+        (SELECT v2.registration_no FROM driver_vehicles dv JOIN vehicles v2 ON v2.id = dv.vehicle_id WHERE dv.driver_id = d.id LIMIT 1) AS vehicle_reg
+      FROM drivers d
+      WHERE d.is_online = true
+        AND d.current_lat IS NOT NULL
+        AND d.current_lng IS NOT NULL
+      ORDER BY d.last_location_at DESC NULLS LAST
+    `;
+    return rows
+      .filter((r: any) => Number.isFinite(Number(r.current_lat)) && Number.isFinite(Number(r.current_lng)))
+      .map((r: any) => ({
+        id: String(r.id),
+        name: String(r.name || 'Driver'),
+        phone: String(r.phone || ''),
+        vehicleReg: r.vehicle_reg ? String(r.vehicle_reg) : '',
+        lat: Number(r.current_lat),
+        lng: Number(r.current_lng),
+        lastLocationAt: r.last_location_at,
+      }));
+  } catch (err) {
+    console.error('getOnlineDriversFromNeon failed:', err);
+    return [];
+  }
+}
+
 export async function getDriverLogsFromNeon(driverId?: string): Promise<any> {
   try {
     await sql`

@@ -2,6 +2,15 @@ import React, { useEffect, useRef, useState } from 'react';
 import { resolveBengaluruCoords, fetchOSRMRoute, calculateRouteDistanceKm } from '../../lib/routing';
 import { MapPin, Navigation, RefreshCw } from 'lucide-react';
 
+interface OnlineDriverPin {
+  id: string;
+  name: string;
+  phone?: string;
+  vehicleReg?: string;
+  lat: number;
+  lng: number;
+}
+
 interface RouteMapProps {
   pickup: string;
   drop: string;
@@ -15,6 +24,9 @@ interface RouteMapProps {
   serviceType?: string;
   notes?: string;
   statusTimeline?: any;
+  activeTrips?: any[];
+  onlineDrivers?: OnlineDriverPin[];
+  hideEndpointMarkers?: boolean;
   height?: string;
   className?: string;
   showStats?: boolean;
@@ -95,6 +107,9 @@ export const RouteMap: React.FC<RouteMapProps> = ({
   serviceType,
   notes,
   statusTimeline,
+  activeTrips,
+  onlineDrivers,
+  hideEndpointMarkers = false,
   height = '240px',
   className = '',
   showStats = true,
@@ -144,8 +159,152 @@ export const RouteMap: React.FC<RouteMapProps> = ({
       markersRef.current.forEach((m) => m.setMap(null));
       markersRef.current = [];
       if (polylineRef.current) {
-        polylineRef.current.setMap(null);
+        if (Array.isArray(polylineRef.current)) {
+          polylineRef.current.forEach((p: any) => p?.setMap?.(null));
+        } else {
+          polylineRef.current.setMap(null);
+        }
         polylineRef.current = null;
+      }
+
+      // Fleet Radar Mode (LiveTrips): render all active trip polylines + all online drivers as car icons
+      if (Array.isArray(activeTrips) || Array.isArray(onlineDrivers)) {
+        const infoWindow = new gmaps.InfoWindow();
+        const fleetMarkers: any[] = [];
+        const fleetPolylines: any[] = [];
+        const fleetBounds = new gmaps.LatLngBounds();
+
+        if (Array.isArray(onlineDrivers)) {
+          onlineDrivers.forEach((drv) => {
+            if (!Number.isFinite(drv.lat) || !Number.isFinite(drv.lng)) return;
+            const pos = { lat: drv.lat, lng: drv.lng };
+            const carMarker = new gmaps.Marker({
+              position: pos,
+              map,
+              label: { text: '🚕', fontSize: '18px' },
+              title: `${drv.name}${drv.vehicleReg ? ` (${drv.vehicleReg})` : ''}`,
+              zIndex: 999,
+            });
+            carMarker.addListener('click', () => {
+              infoWindow.setContent(
+                `<div style="font-size:12px;color:#0f172a;"><b>🚕 ${drv.name}</b>${drv.vehicleReg ? `<br/>Vehicle: ${drv.vehicleReg}` : ''}${drv.phone ? `<br/>${drv.phone}` : ''}</div>`
+              );
+              infoWindow.open(map, carMarker);
+            });
+            fleetMarkers.push(carMarker);
+            fleetBounds.extend(pos);
+          });
+        }
+
+        if (Array.isArray(activeTrips) && activeTrips.length > 0) {
+          for (const tr of activeTrips) {
+            const pPt = await resolveCoords(gmaps, tr.pickup || 'Bangalore City', tr.pickupLat, tr.pickupLng);
+            const dPt = await resolveCoords(gmaps, tr.drop || tr.pickup || 'Bangalore City', tr.dropLat, tr.dropLng);
+            if (isCancelled) return;
+            const trNotes = String(tr.notes || '');
+            const trTl = tr.statusTimeline && typeof tr.statusTimeline === 'object' ? tr.statusTimeline : {};
+            const trIsEts = String(tr.serviceType || '').toUpperCase() === 'ETS';
+            const trIsLogout =
+              String(trTl.shiftType || '').toUpperCase() === 'LOGOUT' ||
+              trNotes.toUpperCase().includes('[SHIFT: LOGOUT]');
+            const trIsEscort =
+              Boolean(trTl.hasEscort) || trNotes.toUpperCase().includes('[ESCORT: YES]');
+            const trStops: any[] = trIsEts && Array.isArray(trTl.boardingStops) ? trTl.boardingStops : [];
+
+            let trWaypoints: { lat: number; lng: number }[] = [pPt, dPt];
+            if (trStops.length > 0) {
+              const compPt = trIsLogout ? pPt : dPt;
+              if (trIsLogout || trIsEscort) {
+                fleetMarkers.push(
+                  new gmaps.Marker({
+                    position: compPt,
+                    map,
+                    label: { text: '🏢', fontSize: '15px' },
+                    title: `${tr.tripNo} Company Office`,
+                  })
+                );
+              }
+              const resolvedStops = await Promise.all(
+                trStops.map((s) => resolveCoords(gmaps, s.address || (trIsLogout ? tr.drop : tr.pickup), s.lat, s.lng))
+              );
+              if (isCancelled) return;
+              resolvedStops.forEach((pt, idx) => {
+                fleetMarkers.push(
+                  new gmaps.Marker({
+                    position: pt,
+                    map,
+                    label: { text: String(idx + 1), color: '#ffffff', fontWeight: 'bold' },
+                    title: `${tr.tripNo} #${idx + 1} ${trStops[idx]?.name || ''}`,
+                  })
+                );
+                fleetBounds.extend(pt);
+              });
+              trWaypoints = trIsLogout
+                ? (trIsEscort ? [compPt, ...resolvedStops, compPt] : [compPt, ...resolvedStops])
+                : (trIsEscort ? [compPt, ...resolvedStops, compPt] : [...resolvedStops, compPt]);
+            } else {
+              fleetMarkers.push(
+                new gmaps.Marker({
+                  position: pPt,
+                  map,
+                  label: { text: 'P', color: '#ffffff', fontWeight: 'bold' },
+                  title: `${tr.tripNo} Pickup: ${tr.pickup}`,
+                }),
+                new gmaps.Marker({
+                  position: dPt,
+                  map,
+                  label: { text: 'D', color: '#ffffff', fontWeight: 'bold' },
+                  title: `${tr.tripNo} Drop: ${tr.drop}`,
+                })
+              );
+              fleetBounds.extend(pPt);
+              fleetBounds.extend(dPt);
+            }
+
+            const roadCoords = await fetchOSRMRoute(trWaypoints);
+            if (isCancelled) return;
+            const polyPath =
+              roadCoords && roadCoords.length > 0
+                ? roadCoords.map(([lat, lng]: [number, number]) => ({ lat, lng }))
+                : trWaypoints;
+            fleetPolylines.push(
+              new gmaps.Polyline({
+                path: polyPath,
+                geodesic: true,
+                strokeColor: '#2563eb',
+                strokeOpacity: 0.9,
+                strokeWeight: 4,
+                map,
+              })
+            );
+          }
+          markersRef.current = fleetMarkers;
+          polylineRef.current = fleetPolylines;
+          map.fitBounds(fleetBounds, 48);
+          setRouteStats((prev) => ({ ...prev, isLoading: false }));
+          return;
+        }
+
+        markersRef.current = fleetMarkers;
+        if (fleetMarkers.length === 1) {
+          map.setCenter(fleetMarkers[0].getPosition());
+          map.setZoom(13);
+        } else if (fleetMarkers.length > 1) {
+          map.fitBounds(fleetBounds, 48);
+        } else {
+          map.setCenter({ lat: 12.9716, lng: 77.5946 });
+          map.setZoom(12);
+        }
+        setRouteStats((prev) => ({ ...prev, isLoading: false }));
+        return;
+      }
+
+      if (hideEndpointMarkers) {
+        markersRef.current = [];
+        map.setCenter({ lat: 12.9716, lng: 77.5946 });
+        map.setZoom(12);
+        setRouteStats((prev) => ({ ...prev, isLoading: false }));
+        return;
       }
 
       const pickupCoords = await resolveCoords(gmaps, pickup || 'Bangalore City', pickupLat, pickupLng);
@@ -322,7 +481,7 @@ export const RouteMap: React.FC<RouteMapProps> = ({
     return () => {
       isCancelled = true;
     };
-  }, [pickup, drop, pickupLat, pickupLng, dropLat, dropLng, driverLat, driverLng, driverIsOnline, serviceType, notes, statusTimeline]);
+  }, [pickup, drop, pickupLat, pickupLng, dropLat, dropLng, driverLat, driverLng, driverIsOnline, serviceType, notes, statusTimeline, activeTrips, onlineDrivers, hideEndpointMarkers]);
 
   return (
     <div

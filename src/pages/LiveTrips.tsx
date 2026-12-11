@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { adminApi } from '../lib/api';
+import { getOnlineDriversFromNeon } from '../lib/neonAdminClient';
 import { DataTable, Column } from '../components/ui/DataTable';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { SearchBar } from '../components/ui/SearchBar';
@@ -31,6 +32,12 @@ export const LiveTrips: React.FC = () => {
     queryFn: () => adminApi.getTrips({ search, limit: 100 }),
     refetchInterval: 5000,
     refetchIntervalInBackground: true,
+  });
+
+  const { data: onlineDrivers = [] } = useQuery({
+    queryKey: ['liveOnlineDrivers'],
+    queryFn: () => getOnlineDriversFromNeon(),
+    refetchInterval: 5000,
   });
 
   const allTrips: Trip[] = data?.data?.data || [];
@@ -228,39 +235,20 @@ export const LiveTrips: React.FC = () => {
             {displayTrips.length} active {displayTrips.length === 1 ? 'trip' : 'trips'}
           </span>
         </div>
-        {displayTrips.length > 0 ? (
-          <div>
-            <RouteMap
-              pickup={displayTrips[0].pickup}
-              drop={displayTrips[0].drop}
-              pickupLat={displayTrips[0].pickupLat}
-              pickupLng={displayTrips[0].pickupLng}
-              dropLat={displayTrips[0].dropLat}
-              dropLng={displayTrips[0].dropLng}
-              driverLat={displayTrips[0].driverLat}
-              driverLng={displayTrips[0].driverLng}
-              driverIsOnline={displayTrips[0].driverIsOnline}
-              serviceType={displayTrips[0].serviceType}
-              notes={displayTrips[0].notes}
-              statusTimeline={displayTrips[0].statusTimeline}
-              height="540px"
-            />
+        <div className="relative">
+          <RouteMap
+            pickup=""
+            drop=""
+            activeTrips={displayTrips}
+            onlineDrivers={onlineDrivers}
+            hideEndpointMarkers={displayTrips.length === 0}
+            height="540px"
+            showStats={displayTrips.length > 0}
+          />
+          <div className="absolute bottom-3 left-3 bg-white/95 backdrop-blur px-3 py-1.5 rounded-lg border border-slate-200 shadow-xs text-xs font-semibold text-slate-700">
+            {displayTrips.length} active {displayTrips.length === 1 ? 'trip' : 'trips'} · {onlineDrivers.length} online {onlineDrivers.length === 1 ? 'driver' : 'drivers'}
           </div>
-        ) : (
-          <div className="relative">
-            <div>
-              <RouteMap
-                pickup="Bengaluru, Karnataka"
-                drop="Bengaluru, Karnataka"
-                height="540px"
-                showStats={false}
-              />
-            </div>
-            <div className="absolute bottom-3 left-3 bg-white/95 backdrop-blur px-3 py-1.5 rounded-lg border border-slate-200 shadow-xs text-xs font-semibold text-slate-700">
-              0 active trips · Waiting for live dispatch
-            </div>
-          </div>
-        )}
+        </div>
       </div>
 
       {/* Search and Table */}
