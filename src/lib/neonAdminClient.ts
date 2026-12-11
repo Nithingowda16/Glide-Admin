@@ -357,9 +357,10 @@ export async function getDashboardFromNeon(): Promise<any> {
   let recentPayments: any[] = [];
   try {
     const payRows = await sql`
-      SELECT p.*, c.name AS company_name
+      SELECT p.*, c.name AS company_name, t.trip_no
       FROM payments p
       LEFT JOIN companies c ON p.company_id = c.id
+      LEFT JOIN trips t ON p.trip_id = t.id
       ORDER BY p.created_at DESC
       LIMIT 5
     `;
@@ -368,6 +369,7 @@ export async function getDashboardFromNeon(): Promise<any> {
       companyId: p.company_id,
       companyName: p.company_name || 'Vendor',
       tripId: p.trip_id,
+      tripNo: p.trip_no || p.trip_id,
       gateway: p.gateway || 'RAZORPAY',
       gatewayOrderId: p.gateway_order_id || '',
       gatewayPaymentId: p.gateway_payment_id || '',
@@ -377,7 +379,38 @@ export async function getDashboardFromNeon(): Promise<any> {
       createdAt: p.created_at,
     }));
   } catch {
-    // fallback to wallet transactions if payments table empty
+    // ignore and fallback below
+  }
+  if (recentPayments.length === 0) {
+    try {
+      const wtRows = await sql`
+        SELECT wt.*, w.entity_id, COALESCE(vc.name, c.name, 'Atharva Travels') AS company_name, t.trip_no
+        FROM wallet_transactions wt
+        LEFT JOIN wallets w ON wt.wallet_id = w.id
+        LEFT JOIN vendors v ON w.entity_id = v.id
+        LEFT JOIN companies vc ON v.company_id = vc.id
+        LEFT JOIN companies c ON w.entity_id = c.id
+        LEFT JOIN trips t ON wt.related_trip_id = t.id
+        ORDER BY wt.created_at DESC
+        LIMIT 5
+      `;
+      recentPayments = wtRows.map((wt: any) => ({
+        id: wt.id,
+        companyId: wt.entity_id || '',
+        companyName: wt.company_name || 'Atharva Travels',
+        tripId: wt.related_trip_id || wt.id,
+        tripNo: wt.trip_no || wt.reference || wt.description || wt.id.slice(0, 8),
+        gateway: String(wt.type || '').toUpperCase() === 'CREDIT' ? 'WALLET_RECHARGE' : 'VENDOR_WALLET',
+        gatewayOrderId: wt.reference || '',
+        gatewayPaymentId: wt.id,
+        amount: parseFloat(wt.amount || 0),
+        currency: 'INR',
+        status: 'PAID',
+        createdAt: wt.created_at,
+      }));
+    } catch {
+      // ignore
+    }
   }
 
   const ts = tripStats[0] || {};
@@ -1023,24 +1056,55 @@ export async function adjustWalletInNeon(id: string, data: Record<string, any>) 
 export async function getPaymentsFromNeon(): Promise<any> {
   try {
     const rows = await sql`
-      SELECT p.*, c.name AS company_name
+      SELECT p.*, c.name AS company_name, t.trip_no
       FROM payments p
       LEFT JOIN companies c ON p.company_id = c.id
+      LEFT JOIN trips t ON p.trip_id = t.id
       ORDER BY p.created_at DESC
     `;
+    if (rows.length > 0) {
+      return wrapList(
+        rows.map((p: any) => ({
+          id: p.id,
+          companyId: p.company_id,
+          companyName: p.company_name || 'Atharva Travels',
+          tripId: p.trip_id,
+          tripNo: p.trip_no || p.trip_id,
+          gateway: p.gateway || 'RAZORPAY',
+          gatewayOrderId: p.gateway_order_id || '',
+          gatewayPaymentId: p.gateway_payment_id || '',
+          amount: parseFloat(p.amount || 0),
+          currency: p.currency || 'INR',
+          status: p.status || 'PAID',
+          createdAt: p.created_at,
+        }))
+      );
+    }
+    const wtRows = await sql`
+      SELECT wt.*, w.entity_id, COALESCE(vc.name, c.name, 'Atharva Travels') AS company_name, t.trip_no
+      FROM wallet_transactions wt
+      LEFT JOIN wallets w ON wt.wallet_id = w.id
+      LEFT JOIN vendors v ON w.entity_id = v.id
+      LEFT JOIN companies vc ON v.company_id = vc.id
+      LEFT JOIN companies c ON w.entity_id = c.id
+      LEFT JOIN trips t ON wt.related_trip_id = t.id
+      ORDER BY wt.created_at DESC
+      LIMIT 100
+    `;
     return wrapList(
-      rows.map((p: any) => ({
-        id: p.id,
-        companyId: p.company_id,
-        companyName: p.company_name || 'Atharva Travels',
-        tripId: p.trip_id,
-        gateway: p.gateway || 'RAZORPAY',
-        gatewayOrderId: p.gateway_order_id || '',
-        gatewayPaymentId: p.gateway_payment_id || '',
-        amount: parseFloat(p.amount || 0),
-        currency: p.currency || 'INR',
-        status: p.status || 'PAID',
-        createdAt: p.created_at,
+      wtRows.map((wt: any) => ({
+        id: wt.id,
+        companyId: wt.entity_id || '',
+        companyName: wt.company_name || 'Atharva Travels',
+        tripId: wt.related_trip_id || wt.id,
+        tripNo: wt.trip_no || wt.reference || wt.description || wt.id.slice(0, 8),
+        gateway: String(wt.type || '').toUpperCase() === 'CREDIT' ? 'WALLET_RECHARGE' : 'VENDOR_WALLET',
+        gatewayOrderId: wt.reference || '',
+        gatewayPaymentId: wt.id,
+        amount: parseFloat(wt.amount || 0),
+        currency: 'INR',
+        status: 'PAID',
+        createdAt: wt.created_at,
       }))
     );
   } catch {
