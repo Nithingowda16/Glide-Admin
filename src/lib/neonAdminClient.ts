@@ -1013,7 +1013,8 @@ export async function getWalletsFromNeon(): Promise<any> {
   try {
     const rows = await sql`
       SELECT w.*,
-        coalesce(vc.name, c.name, 'Atharva Travels') AS entity_name
+        coalesce(vc.name, c.name, 'Atharva Travels') AS entity_name,
+        (SELECT MAX(wt.created_at) FROM wallet_transactions wt WHERE wt.wallet_id = w.id) AS last_transaction_at
       FROM wallets w
       LEFT JOIN vendors v ON w.entity_id = v.id
       LEFT JOIN companies vc ON v.company_id = vc.id
@@ -1029,6 +1030,7 @@ export async function getWalletsFromNeon(): Promise<any> {
         balance: parseFloat(w.balance || 0),
         currency: w.currency || 'INR',
         updatedAt: w.updated_at,
+        lastTransactionAt: w.last_transaction_at || undefined,
       }))
     );
   } catch (err) {
