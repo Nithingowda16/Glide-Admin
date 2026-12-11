@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { adminApi } from '../lib/api';
+import { assignTripDriverInNeon } from '../lib/neonAdminClient';
 import { DataTable, Column } from '../components/ui/DataTable';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { SearchBar } from '../components/ui/SearchBar';
@@ -17,6 +18,7 @@ import {
   Phone,
   User,
   Eye,
+  UserCheck,
   CheckCircle2,
   AlertCircle,
   FileText,
@@ -36,6 +38,25 @@ export const Trips: React.FC = () => {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [detailTrip, setDetailTrip] = useState<Trip | null>(null);
   const [mapTrip, setMapTrip] = useState<Trip | null>(null);
+  const [assignTrip, setAssignTrip] = useState<Trip | null>(null);
+  const [selectedDriverId, setSelectedDriverId] = useState<string>('');
+
+  const assignDriverMutation = useMutation({
+    mutationFn: ({ tripId, driverId }: { tripId: string; driverId: string }) =>
+      assignTripDriverInNeon(tripId, driverId),
+    onSuccess: () => {
+      toast.success('Driver assigned! Only the selected driver will receive this trip.');
+      queryClient.invalidateQueries({ queryKey: ['trips'] });
+      queryClient.invalidateQueries({ queryKey: ['liveTrips'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      setAssignTrip(null);
+      setDetailTrip(null);
+      setSelectedDriverId('');
+    },
+    onError: (err: any) => {
+      toast.error(err?.message || 'Failed to assign driver');
+    },
+  });
 
   // Form State
   const [formData, setFormData] = useState({
@@ -201,18 +222,37 @@ export const Trips: React.FC = () => {
     {
       key: 'actions',
       header: 'Actions',
-      render: (t) => (
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            setDetailTrip(t);
-          }}
-          className="p-1.5 rounded hover:bg-slate-100 text-slate-500 hover:text-slate-700"
-          title="View Full Trip Drawer"
-        >
-          <Eye size={16} />
-        </button>
-      ),
+      render: (t) => {
+        const isDone = ['COMPLETED', 'TRIP_COMPLETED'].includes(String(t.tripStatus || '').toUpperCase());
+        return (
+          <div className="flex items-center gap-1">
+            {!isDone && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedDriverId(t.driverId || '');
+                  setAssignTrip(t);
+                }}
+                className="p-1.5 rounded hover:bg-amber-50 text-amber-600 hover:text-amber-700"
+                title="Assign / Change Driver"
+              >
+                <UserCheck size={16} />
+              </button>
+            )}
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setDetailTrip(t);
+              }}
+              className="p-1.5 rounded hover:bg-slate-100 text-slate-500 hover:text-slate-700"
+              title="View Full Trip Drawer"
+            >
+              <Eye size={16} />
+            </button>
+          </div>
+        );
+      },
     },
   ];
 
@@ -703,6 +743,63 @@ export const Trips: React.FC = () => {
                 <p className="font-bold text-rose-800">Drop Location</p>
                 <p className="text-slate-800 font-medium">{mapTrip.drop || 'As Directed'}</p>
               </div>
+            </div>
+          </div>
+        )}
+      </Modal>
+      {/* Assign / Change Driver Modal */}
+      <Modal
+        isOpen={!!assignTrip}
+        onClose={() => {
+          setAssignTrip(null);
+          setSelectedDriverId('');
+        }}
+        title={assignTrip ? `Assign / Change Driver — ${assignTrip.tripNo}` : 'Assign Driver'}
+      >
+        {assignTrip && (
+          <div className="space-y-4">
+            <p className="text-xs text-slate-600">
+              Select a driver below. Once assigned, this trip will be dispatched exclusively to the selected driver in their Driver App.
+            </p>
+            <div>
+              <label className="label">Select Driver</label>
+              <select
+                className="select-field"
+                value={selectedDriverId}
+                onChange={(e) => setSelectedDriverId(e.target.value)}
+              >
+                <option value="">-- Choose a Driver --</option>
+                {(driversData?.data?.data || []).map((d: any) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name} ({d.phone || 'No Phone'}) {d.vehicleReg ? `• ${d.vehicleReg}` : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setAssignTrip(null);
+                  setSelectedDriverId('');
+                }}
+                className="btn-secondary"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!selectedDriverId || assignDriverMutation.isPending}
+                onClick={() =>
+                  assignDriverMutation.mutate({
+                    tripId: assignTrip.id,
+                    driverId: selectedDriverId,
+                  })
+                }
+                className="btn-primary disabled:opacity-50"
+              >
+                {assignDriverMutation.isPending ? 'Assigning...' : 'Assign Driver'}
+              </button>
             </div>
           </div>
         )}

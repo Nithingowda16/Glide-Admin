@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { adminApi } from '../lib/api';
-import { getOnlineDriversFromNeon } from '../lib/neonAdminClient';
+import { getOnlineDriversFromNeon, assignTripDriverInNeon } from '../lib/neonAdminClient';
 import { DataTable, Column } from '../components/ui/DataTable';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { SearchBar } from '../components/ui/SearchBar';
@@ -26,6 +26,8 @@ import toast from 'react-hot-toast';
 export const LiveTrips: React.FC = () => {
   const [search, setSearch] = useState('');
   const [selectedTrip, setSelectedTrip] = useState<Trip | null>(null);
+  const [reassignDriverId, setReassignDriverId] = useState('');
+  const [assigning, setAssigning] = useState(false);
 
   const { data, isLoading, refetch, isFetching } = useQuery({
     queryKey: ['liveTrips', search],
@@ -39,6 +41,12 @@ export const LiveTrips: React.FC = () => {
     queryFn: () => getOnlineDriversFromNeon(),
     refetchInterval: 5000,
   });
+
+  const { data: allDriversRes } = useQuery({
+    queryKey: ['liveAllDrivers'],
+    queryFn: () => adminApi.getDrivers({ limit: 100 }),
+  });
+  const allDriversList: any[] = allDriversRes?.data?.data || [];
 
   const allTrips: Trip[] = data?.data?.data || [];
 
@@ -344,7 +352,46 @@ export const LiveTrips: React.FC = () => {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">Number Plate:</span>
-                  <span className="font-mono font-bold text-slate-900">{selectedTrip.vehicleReg || 'KA-01-AB-1234'}</span>
+                  <span className="font-mono font-bold text-slate-900">{selectedTrip.vehicleReg || 'Unassigned'}</span>
+                </div>
+                <div className="pt-2 border-t border-slate-200 space-y-2">
+                  <label className="text-[11px] font-semibold text-slate-600 block">
+                    Assign / Change Driver (Exclusive Dispatch)
+                  </label>
+                  <div className="flex gap-2">
+                    <select
+                      className="select-field text-xs flex-1"
+                      value={reassignDriverId || selectedTrip.driverId || ''}
+                      onChange={(e) => setReassignDriverId(e.target.value)}
+                    >
+                      <option value="">-- Select Driver --</option>
+                      {allDriversList.map((d: any) => (
+                        <option key={d.id} value={d.id}>
+                          {d.name} ({d.phone || 'No Phone'})
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      disabled={assigning || !(reassignDriverId || selectedTrip.driverId)}
+                      onClick={async () => {
+                        const targetDriverId = reassignDriverId || selectedTrip.driverId;
+                        if (!targetDriverId) return;
+                        setAssigning(true);
+                        try {
+                          await assignTripDriverInNeon(selectedTrip.id, targetDriverId);
+                          await refetch();
+                          setSelectedTrip(null);
+                          setReassignDriverId('');
+                        } finally {
+                          setAssigning(false);
+                        }
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold disabled:opacity-50"
+                    >
+                      {assigning ? 'Saving...' : 'Assign'}
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>

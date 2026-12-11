@@ -988,6 +988,23 @@ export async function updateTripInNeon(id: string, data: Record<string, any>) {
   return wrap(rows[0] ? mapTripRow(rows[0]) : null);
 }
 
+export async function assignTripDriverInNeon(tripId: string, driverId: string) {
+  const dvRows = await sql`
+    SELECT vehicle_id FROM driver_vehicles WHERE driver_id = ${driverId} LIMIT 1
+  `;
+  const vehicleId = dvRows[0]?.vehicle_id || null;
+  const rows = await sql`
+    UPDATE trips
+    SET driver_id = ${driverId},
+        vehicle_id = ${vehicleId},
+        trip_status = 'DRIVER_ASSIGNED',
+        updated_at = NOW()
+    WHERE id = ${tripId}
+    RETURNING *
+  `;
+  return wrap(rows[0] ? mapTripRow(rows[0]) : null);
+}
+
 export async function getTripStatusHistoryFromNeon(id: string) {
   try {
     const rows = await sql`
