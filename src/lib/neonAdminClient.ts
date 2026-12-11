@@ -275,7 +275,7 @@ function parseTripFees(r: any) {
 }
 
 export async function getDashboardFromNeon(): Promise<any> {
-  const [tripStats, allTripFeeRows, vendorStats, driverStats, recentTripsRows, walletRows, chartRows, serviceRows] =
+  const [tripStats, allTripFeeRows, vendorStats, driverStats, recentTripsRows, walletRows, topWalletRows, chartRows, serviceRows] =
     await Promise.all([
       sql`
         SELECT
@@ -285,7 +285,7 @@ export async function getDashboardFromNeon(): Promise<any> {
         FROM trips
         WHERE COALESCE(admin_hidden, false) = false
       `,
-      sql`SELECT trip_amount, driver_payable, commission_amount, notes FROM trips WHERE COALESCE(admin_hidden, false) = false`,
+      sql`SELECT trip_amount, driver_payable, commission_amount, trip_status, notes FROM trips WHERE COALESCE(admin_hidden, false) = false`,
       sql`SELECT count(*)::int AS active_vendors FROM vendors WHERE is_active = true`,
       sql`SELECT count(*)::int AS active_drivers FROM vehicles`,
       sql`
@@ -311,6 +311,15 @@ export async function getDashboardFromNeon(): Promise<any> {
         LEFT JOIN companies c ON w.entity_id = c.id
         WHERE w.balance::numeric < 5000
         ORDER BY w.balance::numeric ASC
+        LIMIT 5
+      `,
+      sql`
+        SELECT w.*, coalesce(vc.name, c.name, 'Atharva Travels') AS entity_name
+        FROM wallets w
+        LEFT JOIN vendors v ON w.entity_id = v.id
+        LEFT JOIN companies vc ON v.company_id = vc.id
+        LEFT JOIN companies c ON w.entity_id = c.id
+        ORDER BY w.balance::numeric DESC
         LIMIT 5
       `,
       sql`
@@ -400,12 +409,20 @@ export async function getDashboardFromNeon(): Promise<any> {
     revenueByServiceChart: serviceRows.length
       ? serviceRows
       : [{ service: 'RAC', amount: ts.total_revenue || 0 }],
-    payoutStatusChart: [
-      { status: 'Paid', count: payoutStats.driverPaid > 0 ? 1 : 0 },
-      { status: 'Pending', count: payoutStats.pendingPayouts },
-    ],
-    vendorWalletChart: walletRows.map((w: any) => ({
-      name: w.entity_name || 'Vendor',
+    payoutStatusChart: (() => {
+      const paidTrips = (allTripFeeRows || []).filter((r: any) =>
+        ['COMPLETED', 'TRIP_COMPLETED'].includes(String(r.trip_status || '').toUpperCase())
+      ).length;
+      const pendingTrips = (allTripFeeRows || []).filter((r: any) =>
+        !['COMPLETED', 'TRIP_COMPLETED', 'CANCELLED'].includes(String(r.trip_status || '').toUpperCase())
+      ).length;
+      return [
+        { status: 'Paid', count: payoutStats.driverPaid > 0 ? 1 : paidTrips },
+        { status: 'Pending', count: payoutStats.pendingPayouts > 0 ? payoutStats.pendingPayouts : pendingTrips },
+      ];
+    })(),
+    vendorWalletChart: topWalletRows.map((w: any) => ({
+      name: w.entity_name || 'Atharva Travels',
       balance: parseFloat(w.balance || 0),
     })),
   });
