@@ -170,8 +170,8 @@ export const adminApi = {
 
   // Settings
   getSettings: () => neonAdmin.getSettingsFromNeon(),
-  updateSetting: (_key: string, data: Record<string, unknown>) =>
-    Promise.resolve({ data }),
+  updateSetting: (key: string, data: Record<string, unknown>) =>
+    neonAdmin.updateSettingInNeon(key, String(data?.value ?? '')),
 
   // Customers
   getCustomers: (_params?: Record<string, unknown>) =>

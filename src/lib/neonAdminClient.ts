@@ -1535,9 +1535,35 @@ export async function getAuditLogsFromNeon(): Promise<any> {
 
 export async function getSettingsFromNeon(): Promise<any> {
   try {
-    const rows = await sql`SELECT * FROM platform_settings`;
+    await sql`
+      CREATE TABLE IF NOT EXISTS platform_settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL,
+        updated_at TIMESTAMPTZ DEFAULT NOW()
+      )
+    `;
+    const rows = await sql`SELECT key, value, updated_at FROM platform_settings`;
     return wrapList(rows);
   } catch {
     return wrapList([]);
   }
+}
+
+export async function updateSettingInNeon(key: string, value: string): Promise<any> {
+  await sql`
+    CREATE TABLE IF NOT EXISTS platform_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL,
+      updated_at TIMESTAMPTZ DEFAULT NOW()
+    )
+  `;
+  const rows = await sql`
+    INSERT INTO platform_settings (key, value, updated_at)
+    VALUES (${key}, ${value}, NOW())
+    ON CONFLICT (key) DO UPDATE SET
+      value = EXCLUDED.value,
+      updated_at = NOW()
+    RETURNING key, value, updated_at
+  `;
+  return wrap(rows[0] || { key, value });
 }

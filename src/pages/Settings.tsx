@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { adminApi } from '../lib/api';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { AdminRole, AdminStaffUser } from '../types';
 import { ALL_ADMIN_ROLES, ROLE_CONFIG } from '../lib/roles';
-import { Save, ShieldAlert, Sliders, UserPlus, Shield, Database, BellRing } from 'lucide-react';
+import { Save, ShieldAlert, Sliders, UserPlus, Shield, Database, BellRing, Pencil } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export const Settings: React.FC = () => {
@@ -28,6 +28,7 @@ export const Settings: React.FC = () => {
 
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [pendingChange, setPendingChange] = useState<{ key: string; value: string } | null>(null);
+  const [editingFields, setEditingFields] = useState<Record<string, boolean>>({});
 
   const { data: staffList = [], isLoading: loadingStaff } = useQuery<AdminStaffUser[]>({
     queryKey: ['adminStaff'],
@@ -69,20 +70,64 @@ export const Settings: React.FC = () => {
     queryFn: () => adminApi.getSettings(),
   });
 
+  useEffect(() => {
+    const rows = data?.data?.data;
+    if (!Array.isArray(rows) || rows.length === 0) return;
+    setSettingsState((prev) => {
+      const next = { ...prev };
+      rows.forEach((row: any) => {
+        if (row?.key && row.key in next && row.value != null) {
+          (next as any)[row.key] = String(row.value);
+        }
+      });
+      return next;
+    });
+  }, [data]);
+
   const updateMutation = useMutation({
     mutationFn: ({ key, value }: { key: string; value: string }) =>
       adminApi.updateSetting(key, { value }),
-    onSuccess: () => {
-      toast.success('Platform setting updated and audited');
+    onSuccess: (_res, variables) => {
+      toast.success('Platform setting saved to Neon DB');
+      setEditingFields((prev) => ({ ...prev, [variables.key]: false }));
       queryClient.invalidateQueries({ queryKey: ['platformSettings'] });
       setIsConfirmOpen(false);
       setPendingChange(null);
+    },
+    onError: (err: any) => {
+      toast.error(err?.message || 'Failed to save setting to Neon DB');
     },
   });
 
   const handleSave = (key: string, value: string) => {
     setPendingChange({ key, value });
     setIsConfirmOpen(true);
+  };
+
+  const renderFieldAction = (key: keyof typeof settingsState) => {
+    const isEditing = !!editingFields[key];
+    if (!isEditing) {
+      return (
+        <button
+          type="button"
+          onClick={() => setEditingFields((prev) => ({ ...prev, [key]: true }))}
+          className="btn-secondary bg-slate-100 text-slate-700 hover:bg-slate-200 shrink-0"
+        >
+          <Pencil size={14} />
+          Change
+        </button>
+      );
+    }
+    return (
+      <button
+        type="button"
+        onClick={() => handleSave(key, settingsState[key])}
+        className="btn-secondary shrink-0"
+      >
+        <Save size={14} />
+        Save
+      </button>
+    );
   };
 
   return (
@@ -256,19 +301,14 @@ export const Settings: React.FC = () => {
               <div className="flex gap-2">
                 <input
                   type="number"
-                  className="input-field"
+                  disabled={!editingFields.commissionRate}
+                  className={`input-field ${!editingFields.commissionRate ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : ''}`}
                   value={settingsState.commissionRate}
                   onChange={(e) =>
                     setSettingsState({ ...settingsState, commissionRate: e.target.value })
                   }
                 />
-                <button
-                  onClick={() => handleSave('commissionRate', settingsState.commissionRate)}
-                  className="btn-secondary"
-                >
-                  <Save size={14} />
-                  Save
-                </button>
+                {renderFieldAction('commissionRate')}
               </div>
               <p className="text-[11px] text-slate-400 mt-1">
                 Applies globally across RAC, Emergency, and Outstation dispatches.
@@ -280,21 +320,14 @@ export const Settings: React.FC = () => {
               <div className="flex gap-2">
                 <input
                   type="number"
-                  className="input-field"
+                  disabled={!editingFields.minWalletThreshold}
+                  className={`input-field ${!editingFields.minWalletThreshold ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : ''}`}
                   value={settingsState.minWalletThreshold}
                   onChange={(e) =>
                     setSettingsState({ ...settingsState, minWalletThreshold: e.target.value })
                   }
                 />
-                <button
-                  onClick={() =>
-                    handleSave('minWalletThreshold', settingsState.minWalletThreshold)
-                  }
-                  className="btn-secondary"
-                >
-                  <Save size={14} />
-                  Save
-                </button>
+                {renderFieldAction('minWalletThreshold')}
               </div>
               <p className="text-[11px] text-slate-400 mt-1">
                 Vendors receive automatic low balance alerts below this value.
@@ -315,7 +348,8 @@ export const Settings: React.FC = () => {
               <label className="label">Driver Payout Frequency</label>
               <div className="flex gap-2">
                 <select
-                  className="select-field"
+                  disabled={!editingFields.payoutSchedule}
+                  className={`select-field ${!editingFields.payoutSchedule ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : ''}`}
                   value={settingsState.payoutSchedule}
                   onChange={(e) =>
                     setSettingsState({ ...settingsState, payoutSchedule: e.target.value })
@@ -325,13 +359,7 @@ export const Settings: React.FC = () => {
                   <option value="DAILY">Daily End-of-Day Batch (23:00 IST)</option>
                   <option value="WEEKLY">Weekly (Monday 06:00 IST)</option>
                 </select>
-                <button
-                  onClick={() => handleSave('payoutSchedule', settingsState.payoutSchedule)}
-                  className="btn-secondary"
-                >
-                  <Save size={14} />
-                  Save
-                </button>
+                {renderFieldAction('payoutSchedule')}
               </div>
             </div>
 
@@ -340,21 +368,14 @@ export const Settings: React.FC = () => {
               <div className="flex gap-2">
                 <input
                   type="number"
-                  className="input-field"
+                  disabled={!editingFields.cancellationPenalty}
+                  className={`input-field ${!editingFields.cancellationPenalty ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : ''}`}
                   value={settingsState.cancellationPenalty}
                   onChange={(e) =>
                     setSettingsState({ ...settingsState, cancellationPenalty: e.target.value })
                   }
                 />
-                <button
-                  onClick={() =>
-                    handleSave('cancellationPenalty', settingsState.cancellationPenalty)
-                  }
-                  className="btn-secondary"
-                >
-                  <Save size={14} />
-                  Save
-                </button>
+                {renderFieldAction('cancellationPenalty')}
               </div>
             </div>
           </div>
@@ -373,19 +394,14 @@ export const Settings: React.FC = () => {
               <div className="flex gap-2">
                 <input
                   type="text"
-                  className="input-field"
+                  disabled={!editingFields.platformName}
+                  className={`input-field ${!editingFields.platformName ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : ''}`}
                   value={settingsState.platformName}
                   onChange={(e) =>
                     setSettingsState({ ...settingsState, platformName: e.target.value })
                   }
                 />
-                <button
-                  onClick={() => handleSave('platformName', settingsState.platformName)}
-                  className="btn-secondary"
-                >
-                  <Save size={14} />
-                  Save
-                </button>
+                {renderFieldAction('platformName')}
               </div>
             </div>
 
@@ -394,19 +410,14 @@ export const Settings: React.FC = () => {
               <div className="flex gap-2">
                 <input
                   type="email"
-                  className="input-field"
+                  disabled={!editingFields.supportEmail}
+                  className={`input-field ${!editingFields.supportEmail ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : ''}`}
                   value={settingsState.supportEmail}
                   onChange={(e) =>
                     setSettingsState({ ...settingsState, supportEmail: e.target.value })
                   }
                 />
-                <button
-                  onClick={() => handleSave('supportEmail', settingsState.supportEmail)}
-                  className="btn-secondary"
-                >
-                  <Save size={14} />
-                  Save
-                </button>
+                {renderFieldAction('supportEmail')}
               </div>
             </div>
           </div>
