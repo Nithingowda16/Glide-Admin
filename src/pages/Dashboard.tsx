@@ -195,7 +195,7 @@ export const Dashboard: React.FC = () => {
 
       {/* Financial Summary Row (Finance & Super Admin only) */}
       {canViewFinance && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="card p-4 flex items-center gap-3 bg-gradient-to-br from-amber-50 to-white border-amber-200">
           <div className="p-2.5 rounded-lg bg-amber-500 text-white">
             <Percent size={18} />
@@ -210,20 +210,6 @@ export const Dashboard: React.FC = () => {
           </div>
         </div>
 
-        <div className="card p-4 flex items-center gap-3 bg-gradient-to-br from-blue-50 to-white border-blue-200">
-          <div className="p-2.5 rounded-lg bg-blue-500 text-white">
-            <Clock size={18} />
-          </div>
-          <div>
-            <span className="text-xs font-semibold text-slate-500 uppercase">
-              Driver Payable
-            </span>
-            <p className="text-xl font-bold text-slate-900">
-              {formatCurrency(stats.driverPayable)}
-            </p>
-          </div>
-        </div>
-
         <div className="card p-4 flex items-center gap-3 bg-gradient-to-br from-emerald-50 to-white border-emerald-200">
           <div className="p-2.5 rounded-lg bg-emerald-500 text-white">
             <CheckCircle size={18} />
@@ -233,21 +219,7 @@ export const Dashboard: React.FC = () => {
               Driver Paid
             </span>
             <p className="text-xl font-bold text-slate-900">
-              {formatCurrency(stats.driverPaid)}
-            </p>
-          </div>
-        </div>
-
-        <div className="card p-4 flex items-center gap-3 bg-gradient-to-br from-red-50 to-white border-red-200">
-          <div className="p-2.5 rounded-lg bg-red-500 text-white">
-            <AlertTriangle size={18} />
-          </div>
-          <div>
-            <span className="text-xs font-semibold text-slate-500 uppercase">
-              Pending Payouts
-            </span>
-            <p className="text-xl font-bold text-slate-900">
-              {stats.pendingPayouts} Batches
+              {formatCurrency(stats.driverPayable || stats.driverPaid || 0)}
             </p>
           </div>
         </div>
