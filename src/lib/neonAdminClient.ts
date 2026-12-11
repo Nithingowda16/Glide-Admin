@@ -702,10 +702,7 @@ export async function getDriverLogsFromNeon(driverId?: string): Promise<any> {
           FROM driver_logs l
           LEFT JOIN drivers d ON l.driver_id = d.id::text
           LEFT JOIN driver_vehicles dv ON d.id = dv.driver_id
-          LEFT JOIN vehicles v ON v.id = COALESCE(
-            dv.vehicle_id,
-            (SELECT id FROM vehicles WHERE driver_id = d.id LIMIT 1)
-          )
+          LEFT JOIN vehicles v ON v.id = dv.vehicle_id
           WHERE l.driver_id = ${driverId}
           ORDER BY l.created_at DESC
           LIMIT 200
@@ -722,10 +719,7 @@ export async function getDriverLogsFromNeon(driverId?: string): Promise<any> {
           FROM driver_logs l
           LEFT JOIN drivers d ON l.driver_id = d.id::text
           LEFT JOIN driver_vehicles dv ON d.id = dv.driver_id
-          LEFT JOIN vehicles v ON v.id = COALESCE(
-            dv.vehicle_id,
-            (SELECT id FROM vehicles WHERE driver_id = d.id LIMIT 1)
-          )
+          LEFT JOIN vehicles v ON v.id = dv.vehicle_id
           ORDER BY l.created_at DESC
           LIMIT 200
         `;
