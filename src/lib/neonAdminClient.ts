@@ -960,14 +960,14 @@ export async function createTripInNeon(data: Record<string, any>) {
   const rows = await sql`
     INSERT INTO trips (
       trip_no, source, company_id, service_type, passenger_name, passenger_phone,
-      pickup, drop, scheduled_date, scheduled_time, trip_amount, trip_status, payment_status, notes
+      pickup, drop, scheduled_date, scheduled_time, trip_amount, trip_status, payment_status, notes, vendor_hidden
     )
     VALUES (
       ${tripNo}, 'ADMIN', ${data.companyId}, ${data.serviceType || 'RAC'},
       ${data.passengerName}, ${data.passengerPhone}, ${data.pickup}, ${data.drop},
       ${data.scheduledDate || new Date().toISOString().split('T')[0]},
       ${data.scheduledTime || '10:00'}, ${data.tripAmount || 0},
-      'CONFIRMED', 'PAID', ${data.notes || ''}
+      'CONFIRMED', 'PAID', ${data.notes || ''}, true
     )
     RETURNING *
   `;
