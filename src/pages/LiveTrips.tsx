@@ -229,7 +229,7 @@ export const LiveTrips: React.FC = () => {
           </span>
         </div>
         {displayTrips.length > 0 ? (
-          <div className="[&>div]:h-[460px]">
+          <div>
             <RouteMap
               pickup={displayTrips[0].pickup}
               drop={displayTrips[0].drop}
@@ -243,14 +243,16 @@ export const LiveTrips: React.FC = () => {
               serviceType={displayTrips[0].serviceType}
               notes={displayTrips[0].notes}
               statusTimeline={displayTrips[0].statusTimeline}
+              height="540px"
             />
           </div>
         ) : (
           <div className="relative">
-            <div className="[&>div]:h-[460px]">
+            <div>
               <RouteMap
                 pickup="Bengaluru, Karnataka"
                 drop="Bengaluru, Karnataka"
+                height="540px"
                 showStats={false}
               />
             </div>

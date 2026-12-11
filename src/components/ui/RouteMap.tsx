@@ -247,7 +247,16 @@ export const RouteMap: React.FC<RouteMapProps> = ({
       }
 
       markersRef.current = markers;
-      map.fitBounds(bounds, 48);
+      if (
+        Math.abs(pickupCoords.lat - dropCoords.lat) < 0.0001 &&
+        Math.abs(pickupCoords.lng - dropCoords.lng) < 0.0001 &&
+        markers.length <= 2
+      ) {
+        map.setCenter(pickupLatLng);
+        map.setZoom(12);
+      } else {
+        map.fitBounds(bounds, 48);
+      }
 
       setRouteStats((prev) => ({ ...prev, isLoading: true }));
 
