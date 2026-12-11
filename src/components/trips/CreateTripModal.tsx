@@ -511,7 +511,8 @@ export const CreateTripModal: React.FC<CreateTripModalProps> = ({
         isOpen={isOpen}
         onClose={onClose}
         title="Rent A Cab"
-        size="xl"
+        size="2xl"
+        className="min-h-[540px]"
         footer={
           <div className="flex items-center justify-between w-full">
             <div>

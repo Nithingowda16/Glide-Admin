@@ -7,15 +7,18 @@ interface ModalProps {
   onClose: () => void;
   title: string;
   children: React.ReactNode;
-  size?: 'sm' | 'md' | 'lg' | 'xl';
+  size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl';
+  className?: string;
   footer?: React.ReactNode;
 }
 
 const sizeClasses = {
   sm: 'max-w-sm',
   md: 'max-w-md',
-  lg: 'max-w-lg',
-  xl: 'max-w-2xl',
+  lg: 'max-w-2xl',
+  xl: 'max-w-4xl',
+  '2xl': 'max-w-5xl',
+  '3xl': 'max-w-6xl',
 };
 
 export const Modal: React.FC<ModalProps> = ({
@@ -24,6 +27,7 @@ export const Modal: React.FC<ModalProps> = ({
   title,
   children,
   size = 'md',
+  className,
   footer,
 }) => {
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -55,8 +59,9 @@ export const Modal: React.FC<ModalProps> = ({
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
       <div
         className={cn(
-          'relative bg-white rounded-2xl shadow-2xl border border-slate-100 w-full flex flex-col max-h-[90vh]',
-          sizeClasses[size]
+          'relative bg-white rounded-2xl shadow-2xl border border-slate-200 w-full flex flex-col max-h-[90vh]',
+          sizeClasses[size],
+          className
         )}
         style={{ animation: 'slideUp 0.2s ease' }}
       >
