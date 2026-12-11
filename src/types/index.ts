@@ -40,6 +40,10 @@ export interface Company {
   driversCount?: number;
   tripsCount?: number;
   walletBalance?: number;
+  vendorRegCertUrl?: string;
+  msmeCertUrl?: string;
+  gstCertUrl?: string;
+  agreementUrl?: string;
 }
 
 export interface Driver {

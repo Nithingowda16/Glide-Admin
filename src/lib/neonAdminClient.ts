@@ -510,7 +510,22 @@ function mapTripRow(r: any) {
 // 3. COMPANIES & VENDORS
 // =========================================================================
 
+let companyDocColumnsEnsured = false;
+async function ensureCompanyDocColumns() {
+  if (companyDocColumnsEnsured) return;
+  try {
+    await sql`ALTER TABLE companies ADD COLUMN IF NOT EXISTS vendor_reg_cert_url TEXT`;
+    await sql`ALTER TABLE companies ADD COLUMN IF NOT EXISTS msme_cert_url TEXT`;
+    await sql`ALTER TABLE companies ADD COLUMN IF NOT EXISTS gst_cert_url TEXT`;
+    await sql`ALTER TABLE companies ADD COLUMN IF NOT EXISTS agreement_url TEXT`;
+    companyDocColumnsEnsured = true;
+  } catch (err) {
+    console.warn('Could not ensure company document columns:', err);
+  }
+}
+
 export async function getCompaniesFromNeon(): Promise<any> {
+  await ensureCompanyDocColumns();
   const rows = await sql`
     SELECT c.*,
       (SELECT count(*)::int FROM drivers d WHERE d.company_id = c.id) AS drivers_count,
@@ -539,25 +554,38 @@ export async function getCompaniesFromNeon(): Promise<any> {
       driversCount: c.drivers_count || 0,
       tripsCount: c.trips_count || 0,
       walletBalance: parseFloat(c.wallet_balance || 0),
+      vendorRegCertUrl: c.vendor_reg_cert_url || '',
+      msmeCertUrl: c.msme_cert_url || '',
+      gstCertUrl: c.gst_cert_url || '',
+      agreementUrl: c.agreement_url || '',
     }))
   );
 }
 
 export async function getCompanyFromNeon(id: string) {
+  await ensureCompanyDocColumns();
   const rows = await sql`SELECT * FROM companies WHERE id = ${id} LIMIT 1`;
   return wrap(rows[0] || null);
 }
 
 export async function createCompanyInNeon(data: Record<string, any>) {
+  await ensureCompanyDocColumns();
   const rows = await sql`
-    INSERT INTO companies (name, code, address, phone, email, is_active)
-    VALUES (${data.name}, ${data.code}, ${data.address || ''}, ${data.phone || ''}, ${data.email || ''}, true)
+    INSERT INTO companies (
+      name, code, address, phone, email, is_active,
+      vendor_reg_cert_url, msme_cert_url, gst_cert_url, agreement_url
+    )
+    VALUES (
+      ${data.name}, ${data.code}, ${data.address || ''}, ${data.phone || ''}, ${data.email || ''}, true,
+      ${data.vendorRegCertUrl || ''}, ${data.msmeCertUrl || ''}, ${data.gstCertUrl || ''}, ${data.agreementUrl || ''}
+    )
     RETURNING *
   `;
   return wrap(rows[0]);
 }
 
 export async function updateCompanyInNeon(id: string, data: Record<string, any>) {
+  await ensureCompanyDocColumns();
   const rows = await sql`
     UPDATE companies
     SET name = coalesce(${data.name ?? null}, name),
@@ -565,6 +593,10 @@ export async function updateCompanyInNeon(id: string, data: Record<string, any>)
         address = coalesce(${data.address ?? null}, address),
         phone = coalesce(${data.phone ?? null}, phone),
         email = coalesce(${data.email ?? null}, email),
+        vendor_reg_cert_url = coalesce(${data.vendorRegCertUrl ?? null}, vendor_reg_cert_url),
+        msme_cert_url = coalesce(${data.msmeCertUrl ?? null}, msme_cert_url),
+        gst_cert_url = coalesce(${data.gstCertUrl ?? null}, gst_cert_url),
+        agreement_url = coalesce(${data.agreementUrl ?? null}, agreement_url),
         updated_at = NOW()
     WHERE id = ${id}
     RETURNING *

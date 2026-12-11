@@ -9,7 +9,7 @@ import { Drawer } from '../components/ui/Drawer';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { formatCurrency, formatDate } from '../lib/utils';
 import { Company } from '../types';
-import { Plus, Building2, Phone, Mail, MapPin, Check, Ban, Eye, Edit } from 'lucide-react';
+import { Plus, Building2, Phone, Mail, MapPin, Check, Ban, Eye, Edit, Upload } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export const Companies: React.FC = () => {
@@ -31,7 +31,12 @@ export const Companies: React.FC = () => {
     email: '',
     phone: '',
     address: '',
+    vendorRegCertUrl: '',
+    msmeCertUrl: '',
+    gstCertUrl: '',
+    agreementUrl: '',
   });
+  const [previewDoc, setPreviewDoc] = useState<{ label: string; url: string } | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ['companies', search, statusFilter, page],
@@ -80,7 +85,17 @@ export const Companies: React.FC = () => {
   });
 
   const resetForm = () => {
-    setFormData({ name: '', code: '', email: '', phone: '', address: '' });
+    setFormData({
+      name: '',
+      code: '',
+      email: '',
+      phone: '',
+      address: '',
+      vendorRegCertUrl: '',
+      msmeCertUrl: '',
+      gstCertUrl: '',
+      agreementUrl: '',
+    });
   };
 
   const handleOpenEdit = (comp: Company) => {
@@ -91,7 +106,30 @@ export const Companies: React.FC = () => {
       email: comp.email || '',
       phone: comp.phone || '',
       address: comp.address || '',
+      vendorRegCertUrl: comp.vendorRegCertUrl || '',
+      msmeCertUrl: comp.msmeCertUrl || '',
+      gstCertUrl: comp.gstCertUrl || '',
+      agreementUrl: comp.agreementUrl || '',
     });
+  };
+
+  const handleDocUpload = (
+    key: 'vendorRegCertUrl' | 'msmeCertUrl' | 'gstCertUrl' | 'agreementUrl',
+    file?: File | null
+  ) => {
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('File must be smaller than 5 MB');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setFormData((prev) => ({ ...prev, [key]: reader.result as string }));
+        toast.success('Document uploaded');
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   const columns: Column<Company>[] = [
@@ -210,7 +248,7 @@ export const Companies: React.FC = () => {
           className="btn-primary"
         >
           <Plus size={16} />
-          Add Company
+          Add Vendor
         </button>
       </div>
 
@@ -263,8 +301,8 @@ export const Companies: React.FC = () => {
           setEditCompany(null);
           resetForm();
         }}
-        title={editCompany ? 'Edit Company' : 'Register New Transport Partner'}
-        size="md"
+        title={editCompany ? 'Edit Vendor' : 'Register New Vendor'}
+        size="xl"
         footer={
           <>
             <button
@@ -288,7 +326,7 @@ export const Companies: React.FC = () => {
               disabled={createMutation.isPending || updateMutation.isPending}
               className="btn-primary"
             >
-              {editCompany ? 'Save Changes' : 'Register Partner'}
+              {editCompany ? 'Save Changes' : 'Register Vendor'}
             </button>
           </>
         }
@@ -345,7 +383,91 @@ export const Companies: React.FC = () => {
               onChange={(e) => setFormData({ ...formData, address: e.target.value })}
             />
           </div>
+
+          <div className="pt-2 border-t border-slate-100">
+            <label className="label mb-2">On Board Documents</label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {[
+                { key: 'vendorRegCertUrl' as const, label: 'Vendor Registration Certificate' },
+                { key: 'msmeCertUrl' as const, label: 'MSME' },
+                { key: 'gstCertUrl' as const, label: 'GST Certificate' },
+                { key: 'agreementUrl' as const, label: 'Agreement' },
+              ].map((doc) => {
+                const uploadedUrl = formData[doc.key];
+                return (
+                  <div
+                    key={doc.key}
+                    className="flex items-center justify-between gap-2 p-3 rounded-xl border border-slate-200 bg-slate-50/70"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-slate-800 truncate">{doc.label}</p>
+                      <p className="text-[11px] text-slate-500">
+                        {uploadedUrl ? 'Uploaded' : 'Not uploaded'}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <label className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer transition-colors">
+                        <Upload size={13} />
+                        <span>Upload</span>
+                        <input
+                          type="file"
+                          accept="image/*,.pdf"
+                          className="hidden"
+                          onChange={(e) => {
+                            handleDocUpload(doc.key, e.target.files?.[0]);
+                            e.target.value = '';
+                          }}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        disabled={!uploadedUrl}
+                        onClick={() => uploadedUrl && setPreviewDoc({ label: doc.label, url: uploadedUrl })}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors disabled:opacity-40 disabled:cursor-not-allowed bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-100"
+                      >
+                        <Eye size={13} />
+                        <span>View</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         </div>
+      </Modal>
+
+      {/* Document Preview Modal */}
+      <Modal
+        isOpen={!!previewDoc}
+        onClose={() => setPreviewDoc(null)}
+        title={previewDoc?.label || 'Document Preview'}
+        size="lg"
+        footer={
+          <button onClick={() => setPreviewDoc(null)} className="btn-secondary">
+            Close
+          </button>
+        }
+      >
+        {previewDoc && (
+          <div className="space-y-3">
+            {previewDoc.url.startsWith('data:application/pdf') ? (
+              <iframe
+                src={previewDoc.url}
+                title={previewDoc.label}
+                className="w-full h-[65vh] rounded-xl border border-slate-200"
+              />
+            ) : (
+              <div className="flex justify-center bg-slate-50 rounded-xl border border-slate-200 p-3">
+                <img
+                  src={previewDoc.url}
+                  alt={previewDoc.label}
+                  className="max-h-[65vh] object-contain rounded-lg"
+                />
+              </div>
+            )}
+          </div>
+        )}
       </Modal>
 
       {/* Company Detail Drawer */}
