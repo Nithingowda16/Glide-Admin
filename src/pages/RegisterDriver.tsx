@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Upload, Eye, FileText, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, Upload, Eye, FileText, AlertTriangle, Camera } from 'lucide-react';
 import { adminApi } from '../lib/api';
 import { Modal } from '../components/ui/Modal';
 import toast from 'react-hot-toast';
@@ -40,6 +40,9 @@ export const RegisterDriver: React.FC = () => {
         aadharNumber?: string;
         panNumber?: string;
         dob?: string;
+        gender?: string;
+        bloodGroup?: string;
+        emergencyContact?: string;
         address?: string;
         joiningDate?: string;
         imeiNumber?: string;
@@ -63,9 +66,11 @@ export const RegisterDriver: React.FC = () => {
     aadharNumber: editDriver?.aadharNumber || '',
     panNumber: editDriver?.panNumber || '',
     dob: editDriver?.dob || '',
+    gender: editDriver?.gender || '',
+    bloodGroup: editDriver?.bloodGroup || '',
+    emergencyContact: editDriver?.emergencyContact || '',
     address: editDriver?.address || '',
     joiningDate: editDriver?.joiningDate || '',
-    imeiNumber: editDriver?.imeiNumber || '',
     companyId: editDriver?.company?.id || editDriver?.companyId || '',
   });
 
@@ -100,9 +105,11 @@ export const RegisterDriver: React.FC = () => {
       aadharNumber: d.aadharNumber || prev.aadharNumber,
       panNumber: d.panNumber || prev.panNumber,
       dob: d.dob || prev.dob,
+      gender: d.gender || prev.gender,
+      bloodGroup: d.bloodGroup || prev.bloodGroup,
+      emergencyContact: d.emergencyContact || prev.emergencyContact,
       address: d.address || prev.address,
       joiningDate: d.joiningDate || prev.joiningDate,
-      imeiNumber: d.imeiNumber || prev.imeiNumber,
       companyId: d.companyId || prev.companyId,
     }));
     if (d.documents) {
@@ -209,16 +216,18 @@ export const RegisterDriver: React.FC = () => {
       aadharNumber: form.aadharNumber.trim(),
       panNumber: form.panNumber.trim().toUpperCase(),
       dob: form.dob,
+      gender: form.gender,
+      bloodGroup: form.bloodGroup,
+      emergencyContact: form.emergencyContact.trim(),
       address: form.address.trim(),
       joiningDate: form.joiningDate,
-      imeiNumber: form.imeiNumber.trim(),
       documents: docs,
       companyId: form.companyId || companies[0]?.id || undefined,
     });
   };
 
   return (
-    <div className="space-y-6 max-w-5xl">
+    <div className="space-y-6 w-full">
       <div className="flex items-center gap-3">
         <button
           type="button"
@@ -239,109 +248,188 @@ export const RegisterDriver: React.FC = () => {
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* Section 1: Driver Details */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-6 space-y-4">
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-6 space-y-5">
           <h2 className="text-base font-bold text-slate-900">Driver Details</h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div>
-              <label className="label">Driver Name *</label>
-              <input
-                type="text"
-                required
-                placeholder="e.g. Rajesh Kumar"
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                className="input-field"
-              />
+          <div className="flex flex-col lg:flex-row gap-6 items-start">
+            {/* Driver Photo Upload Box (same style as Fleet Central) */}
+            <div className="flex flex-col items-center gap-2 shrink-0">
+              <label className="w-44 h-48 rounded-xl border-2 border-dashed border-slate-300 bg-slate-100 hover:bg-slate-200/70 transition-colors cursor-pointer flex flex-col items-center justify-center overflow-hidden relative group">
+                {docs['Driver Photo']?.fileUrl ? (
+                  <>
+                    <img
+                      src={docs['Driver Photo'].fileUrl}
+                      alt="Driver Photo"
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-white text-xs font-semibold gap-1">
+                      <Camera size={22} />
+                      <span>Change Photo</span>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex flex-col items-center justify-center text-slate-500 gap-2 p-3 text-center">
+                    <Camera size={40} className="text-slate-400" />
+                    <span className="text-xs font-bold tracking-wide uppercase text-slate-500">
+                      No Image
+                    </span>
+                    <span className="text-[11px] text-slate-400">Click to upload</span>
+                  </div>
+                )}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => handleFileChange('Driver Photo', e.target.files?.[0])}
+                />
+              </label>
+              {docs['Driver Photo']?.fileUrl && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPreviewDoc({ label: 'Driver Photo', url: docs['Driver Photo'].fileUrl })
+                  }
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline"
+                >
+                  <Eye size={13} />
+                  View Photo
+                </button>
+              )}
             </div>
-            <div>
-              <label className="label">Phone Number *</label>
-              <input
-                type="tel"
-                required
-                placeholder="e.g. +91 9876543210"
-                value={form.phone}
-                onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                className="input-field"
-              />
-            </div>
-            <div>
-              <label className="label">DL Number *</label>
-              <input
-                type="text"
-                required
-                placeholder="e.g. KA0120200012345"
-                value={form.licenseNo}
-                onChange={(e) => setForm({ ...form, licenseNo: e.target.value })}
-                className="input-field"
-              />
-            </div>
-            <div>
-              <label className="label">Badge Number</label>
-              <input
-                type="text"
-                placeholder="e.g. BDG-1042"
-                value={form.badgeNumber}
-                onChange={(e) => setForm({ ...form, badgeNumber: e.target.value })}
-                className="input-field"
-              />
-            </div>
-            <div>
-              <label className="label">Aadhar Number</label>
-              <input
-                type="text"
-                placeholder="e.g. 1234 5678 9012"
-                value={form.aadharNumber}
-                onChange={(e) => setForm({ ...form, aadharNumber: e.target.value })}
-                className="input-field"
-              />
-            </div>
-            <div>
-              <label className="label">PAN Number</label>
-              <input
-                type="text"
-                placeholder="e.g. ABCDE1234F"
-                value={form.panNumber}
-                onChange={(e) => setForm({ ...form, panNumber: e.target.value.toUpperCase() })}
-                className="input-field"
-              />
-            </div>
-            <div>
-              <label className="label">Date of Birth</label>
-              <input
-                type="date"
-                value={form.dob}
-                onChange={(e) => setForm({ ...form, dob: e.target.value })}
-                className="input-field"
-              />
-            </div>
-            <div>
-              <label className="label">Joining Date</label>
-              <input
-                type="date"
-                value={form.joiningDate}
-                onChange={(e) => setForm({ ...form, joiningDate: e.target.value })}
-                className="input-field"
-              />
-            </div>
-            <div>
-              <label className="label">IMEI Number</label>
-              <input
-                type="text"
-                placeholder="e.g. 356938035643809"
-                value={form.imeiNumber}
-                onChange={(e) => setForm({ ...form, imeiNumber: e.target.value })}
-                className="input-field"
-              />
-            </div>
-            <div className="md:col-span-3">
-              <label className="label">Address</label>
-              <input
-                type="text"
-                placeholder="Full residential address"
-                value={form.address}
-                onChange={(e) => setForm({ ...form, address: e.target.value })}
-                className="input-field"
-              />
+
+            {/* 4-Column Form Grid */}
+            <div className="flex-1 w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div>
+                <label className="label">Driver Name *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Rajesh Kumar"
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  className="input-field"
+                />
+              </div>
+              <div>
+                <label className="label">Phone Number *</label>
+                <input
+                  type="tel"
+                  required
+                  placeholder="e.g. +91 9876543210"
+                  value={form.phone}
+                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                  className="input-field"
+                />
+              </div>
+              <div>
+                <label className="label">DL Number *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. KA0120200012345"
+                  value={form.licenseNo}
+                  onChange={(e) => setForm({ ...form, licenseNo: e.target.value })}
+                  className="input-field"
+                />
+              </div>
+              <div>
+                <label className="label">Badge Number</label>
+                <input
+                  type="text"
+                  placeholder="e.g. BDG-1042"
+                  value={form.badgeNumber}
+                  onChange={(e) => setForm({ ...form, badgeNumber: e.target.value })}
+                  className="input-field"
+                />
+              </div>
+              <div>
+                <label className="label">Aadhar Number</label>
+                <input
+                  type="text"
+                  placeholder="e.g. 1234 5678 9012"
+                  value={form.aadharNumber}
+                  onChange={(e) => setForm({ ...form, aadharNumber: e.target.value })}
+                  className="input-field"
+                />
+              </div>
+              <div>
+                <label className="label">PAN Number</label>
+                <input
+                  type="text"
+                  placeholder="e.g. ABCDE1234F"
+                  value={form.panNumber}
+                  onChange={(e) => setForm({ ...form, panNumber: e.target.value.toUpperCase() })}
+                  className="input-field"
+                />
+              </div>
+              <div>
+                <label className="label">Date of Birth</label>
+                <input
+                  type="date"
+                  value={form.dob}
+                  onChange={(e) => setForm({ ...form, dob: e.target.value })}
+                  className="input-field"
+                />
+              </div>
+              <div>
+                <label className="label">Gender</label>
+                <select
+                  value={form.gender}
+                  onChange={(e) => setForm({ ...form, gender: e.target.value })}
+                  className="input-field"
+                >
+                  <option value="">Select</option>
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Trans">Trans</option>
+                </select>
+              </div>
+              <div>
+                <label className="label">Blood Group</label>
+                <select
+                  value={form.bloodGroup}
+                  onChange={(e) => setForm({ ...form, bloodGroup: e.target.value })}
+                  className="input-field"
+                >
+                  <option value="">Select</option>
+                  <option value="A+">A+</option>
+                  <option value="A-">A-</option>
+                  <option value="B+">B+</option>
+                  <option value="B-">B-</option>
+                  <option value="AB+">AB+</option>
+                  <option value="AB-">AB-</option>
+                  <option value="O+">O+</option>
+                  <option value="O-">O-</option>
+                </select>
+              </div>
+              <div>
+                <label className="label">Joining Date</label>
+                <input
+                  type="date"
+                  value={form.joiningDate}
+                  onChange={(e) => setForm({ ...form, joiningDate: e.target.value })}
+                  className="input-field"
+                />
+              </div>
+              <div>
+                <label className="label">Emergency Contact</label>
+                <input
+                  type="tel"
+                  placeholder="e.g. +91 9876543210"
+                  value={form.emergencyContact}
+                  onChange={(e) => setForm({ ...form, emergencyContact: e.target.value })}
+                  className="input-field"
+                />
+              </div>
+              <div>
+                <label className="label">Address</label>
+                <input
+                  type="text"
+                  placeholder="Full residential address"
+                  value={form.address}
+                  onChange={(e) => setForm({ ...form, address: e.target.value })}
+                  className="input-field"
+                />
+              </div>
             </div>
           </div>
         </div>

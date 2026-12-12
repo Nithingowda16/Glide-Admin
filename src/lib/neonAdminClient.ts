@@ -635,6 +635,9 @@ export async function getDriversFromNeon(): Promise<any> {
       ADD COLUMN IF NOT EXISTS aadhar_number TEXT,
       ADD COLUMN IF NOT EXISTS pan_number TEXT,
       ADD COLUMN IF NOT EXISTS dob TEXT,
+      ADD COLUMN IF NOT EXISTS gender TEXT,
+      ADD COLUMN IF NOT EXISTS blood_group TEXT,
+      ADD COLUMN IF NOT EXISTS emergency_contact TEXT,
       ADD COLUMN IF NOT EXISTS address TEXT,
       ADD COLUMN IF NOT EXISTS joining_date TEXT,
       ADD COLUMN IF NOT EXISTS imei_number TEXT,
@@ -668,6 +671,9 @@ export async function getDriversFromNeon(): Promise<any> {
       aadharNumber: d.aadhar_number || '',
       panNumber: d.pan_number || '',
       dob: d.dob || '',
+      gender: d.gender || '',
+      bloodGroup: d.blood_group || '',
+      emergencyContact: d.emergency_contact || '',
       address: d.address || '',
       joiningDate: d.joining_date || '',
       imeiNumber: d.imei_number || '',
@@ -800,6 +806,9 @@ export async function getDriverFromNeon(id: string) {
       ADD COLUMN IF NOT EXISTS aadhar_number TEXT,
       ADD COLUMN IF NOT EXISTS pan_number TEXT,
       ADD COLUMN IF NOT EXISTS dob TEXT,
+      ADD COLUMN IF NOT EXISTS gender TEXT,
+      ADD COLUMN IF NOT EXISTS blood_group TEXT,
+      ADD COLUMN IF NOT EXISTS emergency_contact TEXT,
       ADD COLUMN IF NOT EXISTS address TEXT,
       ADD COLUMN IF NOT EXISTS joining_date TEXT,
       ADD COLUMN IF NOT EXISTS imei_number TEXT,
@@ -820,6 +829,9 @@ export async function getDriverFromNeon(id: string) {
     aadharNumber: d.aadhar_number || '',
     panNumber: d.pan_number || '',
     dob: d.dob || '',
+    gender: d.gender || '',
+    bloodGroup: d.blood_group || '',
+    emergencyContact: d.emergency_contact || '',
     address: d.address || '',
     joiningDate: d.joining_date || '',
     imeiNumber: d.imei_number || '',
@@ -874,13 +886,14 @@ export async function createDriverInNeon(data: Record<string, any>) {
     const rows = await sql`
       INSERT INTO drivers (
         user_id, company_id, name, phone, license_no,
-        badge_number, aadhar_number, pan_number, dob, address, joining_date, imei_number,
+        badge_number, aadhar_number, pan_number, dob, gender, blood_group, emergency_contact, address, joining_date, imei_number,
         documents_json, is_active
       )
       VALUES (
         ${userId}, ${companyId}, ${data.name}, ${data.phone}, ${data.licenseNo || 'DL-KA-01'},
         ${data.badgeNumber || ''}, ${data.aadharNumber || ''}, ${data.panNumber || ''},
-        ${data.dob || ''}, ${data.address || ''}, ${data.joiningDate || ''}, ${data.imeiNumber || ''},
+        ${data.dob || ''}, ${data.gender || ''}, ${data.bloodGroup || ''}, ${data.emergencyContact || ''},
+        ${data.address || ''}, ${data.joiningDate || ''}, ${data.imeiNumber || ''},
         ${docsJson}::jsonb, true
       )
       RETURNING *
@@ -903,6 +916,9 @@ export async function updateDriverInNeon(id: string, data: Record<string, any>) 
       ADD COLUMN IF NOT EXISTS aadhar_number TEXT,
       ADD COLUMN IF NOT EXISTS pan_number TEXT,
       ADD COLUMN IF NOT EXISTS dob TEXT,
+      ADD COLUMN IF NOT EXISTS gender TEXT,
+      ADD COLUMN IF NOT EXISTS blood_group TEXT,
+      ADD COLUMN IF NOT EXISTS emergency_contact TEXT,
       ADD COLUMN IF NOT EXISTS address TEXT,
       ADD COLUMN IF NOT EXISTS joining_date TEXT,
       ADD COLUMN IF NOT EXISTS imei_number TEXT,
@@ -918,6 +934,9 @@ export async function updateDriverInNeon(id: string, data: Record<string, any>) 
         aadhar_number = coalesce(${data.aadharNumber ?? null}, aadhar_number),
         pan_number = coalesce(${data.panNumber ?? null}, pan_number),
         dob = coalesce(${data.dob ?? null}, dob),
+        gender = coalesce(${data.gender ?? null}, gender),
+        blood_group = coalesce(${data.bloodGroup ?? null}, blood_group),
+        emergency_contact = coalesce(${data.emergencyContact ?? null}, emergency_contact),
         address = coalesce(${data.address ?? null}, address),
         joining_date = coalesce(${data.joiningDate ?? null}, joining_date),
         imei_number = coalesce(${data.imeiNumber ?? null}, imei_number),

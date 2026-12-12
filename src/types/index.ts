@@ -58,6 +58,9 @@ export interface Driver {
   aadharNumber?: string;
   panNumber?: string;
   dob?: string;
+  gender?: string;
+  bloodGroup?: string;
+  emergencyContact?: string;
   address?: string;
   joiningDate?: string;
   imeiNumber?: string;
