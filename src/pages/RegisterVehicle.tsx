@@ -204,7 +204,7 @@ export const RegisterVehicle: React.FC = () => {
         {/* Section 1: Vehicle Information */}
         <div className="bg-white rounded-2xl border border-slate-200/80 p-6 space-y-4">
           <h2 className="text-base font-bold text-slate-900">Vehicle Details</h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
             <div>
               <label className="label">Registered Vehicle Number *</label>
               <input
