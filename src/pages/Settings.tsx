@@ -22,7 +22,7 @@ export const Settings: React.FC = () => {
     payoutSchedule: 'DAILY',
     minWalletThreshold: '5000',
     cancellationPenalty: '150',
-    platformName: 'Glide B2B Transport',
+    platformName: 'Glider B2B Transport',
     supportEmail: 'ops@glider.com',
   });
 

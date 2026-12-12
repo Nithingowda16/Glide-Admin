@@ -110,11 +110,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, onToggle }) => {
       {/* Logo */}
       <div className="flex items-center gap-3 px-4 py-4 border-b border-slate-200/80 bg-white">
         <div className="flex-shrink-0 w-9 h-9 rounded-xl bg-white flex items-center justify-center p-1.5 border border-slate-200 shadow-sm">
-          <img src="/logo.png" alt="Glide Logo" className="w-full h-full object-contain" />
+          <img src="/logo.png" alt="Glider Logo" className="w-full h-full object-contain" />
         </div>
         {!collapsed && (
           <div>
-            <span className="text-slate-900 font-extrabold text-base tracking-tight">Glide</span>
+            <span className="text-slate-900 font-extrabold text-base tracking-tight">Glider</span>
             <span className="text-amber-600 text-xs font-bold block leading-none">
               Admin Portal
             </span>
@@ -307,7 +307,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, onToggle }) => {
         onClose={() => setShowLogoutConfirm(false)}
         onConfirm={handleConfirmLogout}
         title="Confirm Logout"
-        message="Are you sure you want to end your current session and log out of Glide Admin Portal?"
+        message="Are you sure you want to end your current session and log out of Glider Admin Portal?"
         confirmLabel="Yes, Logout"
         cancelLabel="Cancel"
         variant="danger"

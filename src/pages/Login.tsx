@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { Lock, Mail, AlertCircle, ArrowRight, ShieldCheck, X } from 'lucide-react';
@@ -26,7 +26,7 @@ export const Login: React.FC = () => {
       setLoading(true);
       setError(null);
       await login(email, password);
-      toast.success('Welcome back to Glide Admin');
+      toast.success('Welcome back to Glider Admin');
       navigate('/');
     } catch (err: any) {
       const msg = err?.response?.data?.message || err?.message || 'Invalid credentials';
@@ -44,9 +44,9 @@ export const Login: React.FC = () => {
 
       <div className="sm:mx-auto sm:w-full sm:max-w-md relative z-10 text-center">
         <div className="inline-flex items-center justify-center gap-3">
-          <img src="/logo.png" alt="Glide Logo" className="w-12 h-12 object-contain" />
+          <img src="/logo.png" alt="Glider Logo" className="w-12 h-12 object-contain" />
           <div className="text-left">
-            <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">Glide</h1>
+            <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">Glider</h1>
             <p className="text-[11px] uppercase font-bold tracking-wider text-blue-600">
               Admin Portal
             </p>
