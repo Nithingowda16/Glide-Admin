@@ -168,6 +168,8 @@ export const adminApi = {
   markNotificationRead: (id: string) =>
     neonAdmin.markNotificationReadInNeon(id),
   markAllRead: () => neonAdmin.markAllNotificationsReadInNeon(),
+  syncDocumentAlertNotifications: () =>
+    neonAdmin.syncDocumentAlertNotificationsInNeon(),
   getChatMessages: (channel: string) =>
     neonAdmin.getChatMessagesFromNeon(channel),
   sendChatMessage: (data: Record<string, unknown>) =>

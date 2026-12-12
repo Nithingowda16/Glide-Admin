@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { adminApi } from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
@@ -17,6 +17,7 @@ import {
   MessageSquare,
   Users,
   Building2,
+  RefreshCw,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -76,6 +77,25 @@ export const Notifications: React.FC = () => {
 
   const notifications: any[] = data?.data?.data || [];
   const chatMessages: any[] = chatData?.data?.data || [];
+
+  const syncDocsMutation = useMutation({
+    mutationFn: () => adminApi.syncDocumentAlertNotifications(),
+    onSuccess: (res: any) => {
+      queryClient.invalidateQueries({ queryKey: ['adminNotifications'] });
+      const count = res?.data?.synced ?? 0;
+      toast.success(`Synced ${count} document alert(s) from Neon DB`);
+    },
+    onError: () => {
+      toast.error('Failed to sync document alerts');
+    },
+  });
+
+  useEffect(() => {
+    adminApi
+      .syncDocumentAlertNotifications()
+      .then(() => queryClient.invalidateQueries({ queryKey: ['adminNotifications'] }))
+      .catch(() => {});
+  }, [queryClient]);
 
   const createNotifMutation = useMutation({
     mutationFn: () =>
@@ -161,16 +181,26 @@ export const Notifications: React.FC = () => {
             Send alerts and chat directly with Admins and Vendors (persisted in Neon DB)
           </p>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 flex-wrap">
           {activeTab === 'notifications' && (
-            <button
-              onClick={() => markAllMutation.mutate()}
-              disabled={markAllMutation.isPending}
-              className="btn-secondary text-xs"
-            >
-              <CheckCheck size={16} />
-              Mark All Read
-            </button>
+            <>
+              <button
+                onClick={() => syncDocsMutation.mutate()}
+                disabled={syncDocsMutation.isPending}
+                className="btn-secondary text-xs"
+              >
+                <RefreshCw size={14} className={syncDocsMutation.isPending ? 'animate-spin' : ''} />
+                Sync Doc Alerts
+              </button>
+              <button
+                onClick={() => markAllMutation.mutate()}
+                disabled={markAllMutation.isPending}
+                className="btn-secondary text-xs"
+              >
+                <CheckCheck size={16} />
+                Mark All Read
+              </button>
+            </>
           )}
           <button
             onClick={() => setIsCreateOpen(true)}

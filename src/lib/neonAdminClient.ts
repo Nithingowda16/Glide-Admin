@@ -1929,6 +1929,143 @@ export async function markAllNotificationsReadInNeon() {
   return wrap({ success: true });
 }
 
+export async function syncDocumentAlertNotificationsInNeon() {
+  await ensureAdminNotificationsTable();
+  const DRIVER_DOCS = [
+    'DL',
+    'Aadhar',
+    'PAN Card',
+    'Address Proof',
+    'Medical Certificate',
+    'Police Verification',
+    'Background Verification',
+    'Driver Photo',
+  ];
+  const VEHICLE_DOCS = ['RC', 'Insurance', 'Permit', 'PUC', 'Fitness', 'Tax'];
+
+  const [driverRows, vehicleRows] = await Promise.all([
+    sql`SELECT id, name, phone, documents_json FROM drivers`,
+    sql`SELECT id, registration_no, model, type, documents_json FROM vehicles`,
+  ]);
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const activeAlertIds: string[] = [];
+  const upsertAlert = async (
+    id: string,
+    title: string,
+    message: string,
+    type: 'ERROR' | 'ALERT' | 'INFO',
+    recipientName: string
+  ) => {
+    activeAlertIds.push(id);
+    await sql`
+      INSERT INTO admin_notifications (
+        id, title, message, type, sender_name, sender_role, recipient_group, recipient_name, is_read, created_at
+      ) VALUES (
+        ${id}, ${title}, ${message}, ${type}, 'Compliance Monitor', 'SYSTEM', 'INDUCTION', ${recipientName}, false, NOW()
+      )
+      ON CONFLICT (id) DO UPDATE SET
+        title = EXCLUDED.title,
+        message = EXCLUDED.message,
+        type = EXCLUDED.type,
+        recipient_name = EXCLUDED.recipient_name
+    `;
+  };
+
+  const evaluateDoc = (doc: any) => {
+    const fileUrl = doc?.fileUrl;
+    const expiry = doc?.expiry;
+    if (!fileUrl && !expiry) return { status: 'MISSING' as const, diff: null };
+    if (!expiry) return { status: 'VALID' as const, diff: null };
+    const expDate = new Date(expiry);
+    if (Number.isNaN(expDate.getTime())) return { status: 'VALID' as const, diff: null };
+    expDate.setHours(0, 0, 0, 0);
+    const diff = Math.ceil((expDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+    if (diff < 0) return { status: 'EXPIRED' as const, diff };
+    if (diff <= 30) return { status: 'EXPIRING_SOON' as const, diff };
+    return { status: 'VALID' as const, diff };
+  };
+
+  for (const d of driverRows as any[]) {
+    const docs = d.documents_json || {};
+    const label = `${d.name || 'Driver'}${d.phone ? ` (${d.phone})` : ''}`;
+    for (const docName of DRIVER_DOCS) {
+      const slug = docName.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+      const { status, diff } = evaluateDoc(docs[docName]);
+      if (status === 'EXPIRED') {
+        await upsertAlert(
+          `doc-alert-drv-${d.id}-${slug}`,
+          `${docName} Expired — ${d.name || 'Driver'}`,
+          `Driver ${label}: ${docName} expired ${Math.abs(diff || 0)} day(s) ago (Expiry: ${docs[docName]?.expiry}).`,
+          'ERROR',
+          `Driver: ${d.name || 'Driver'}`
+        );
+      } else if (status === 'EXPIRING_SOON') {
+        await upsertAlert(
+          `doc-alert-drv-${d.id}-${slug}`,
+          `${docName} Expiring Soon — ${d.name || 'Driver'}`,
+          `Driver ${label}: ${docName} expires in ${diff} day(s) (Expiry: ${docs[docName]?.expiry}).`,
+          'ALERT',
+          `Driver: ${d.name || 'Driver'}`
+        );
+      } else if (status === 'MISSING') {
+        await upsertAlert(
+          `doc-alert-drv-${d.id}-${slug}`,
+          `${docName} Missing — ${d.name || 'Driver'}`,
+          `Driver ${label}: ${docName} has not been uploaded yet.`,
+          'INFO',
+          `Driver: ${d.name || 'Driver'}`
+        );
+      }
+    }
+  }
+
+  for (const v of vehicleRows as any[]) {
+    const docs = v.documents_json || {};
+    const label = `${v.registration_no || 'Vehicle'}${v.model || v.type ? ` (${v.model || v.type})` : ''}`;
+    for (const docName of VEHICLE_DOCS) {
+      const slug = docName.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+      const { status, diff } = evaluateDoc(docs[docName]);
+      if (status === 'EXPIRED') {
+        await upsertAlert(
+          `doc-alert-veh-${v.id}-${slug}`,
+          `${docName} Expired — ${v.registration_no || 'Vehicle'}`,
+          `Vehicle ${label}: ${docName} expired ${Math.abs(diff || 0)} day(s) ago (Expiry: ${docs[docName]?.expiry}).`,
+          'ERROR',
+          `Vehicle: ${v.registration_no || 'Vehicle'}`
+        );
+      } else if (status === 'EXPIRING_SOON') {
+        await upsertAlert(
+          `doc-alert-veh-${v.id}-${slug}`,
+          `${docName} Expiring Soon — ${v.registration_no || 'Vehicle'}`,
+          `Vehicle ${label}: ${docName} expires in ${diff} day(s) (Expiry: ${docs[docName]?.expiry}).`,
+          'ALERT',
+          `Vehicle: ${v.registration_no || 'Vehicle'}`
+        );
+      } else if (status === 'MISSING') {
+        await upsertAlert(
+          `doc-alert-veh-${v.id}-${slug}`,
+          `${docName} Missing — ${v.registration_no || 'Vehicle'}`,
+          `Vehicle ${label}: ${docName} has not been uploaded yet.`,
+          'INFO',
+          `Vehicle: ${v.registration_no || 'Vehicle'}`
+        );
+      }
+    }
+  }
+
+  // Remove resolved doc alerts (those no longer expired/expiring/missing)
+  if (activeAlertIds.length > 0) {
+    await sql`DELETE FROM admin_notifications WHERE id LIKE 'doc-alert-%' AND NOT (id = ANY(${activeAlertIds}))`;
+  } else {
+    await sql`DELETE FROM admin_notifications WHERE id LIKE 'doc-alert-%'`;
+  }
+
+  return wrap({ synced: activeAlertIds.length });
+}
+
 async function ensureAdminChatTable() {
   await sql`
     CREATE TABLE IF NOT EXISTS admin_chat_messages (
