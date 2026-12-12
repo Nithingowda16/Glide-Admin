@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Upload, Eye, FileText, AlertTriangle } from 'lucide-react';
 import { adminApi } from '../lib/api';
+import { Modal } from '../components/ui/Modal';
 import toast from 'react-hot-toast';
 
 interface DocState {
@@ -26,52 +27,50 @@ export const RegisterDriver: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
-  const editDriver = (
+  const searchParams = new URLSearchParams(location.search);
+  const queryId = searchParams.get('id') || '';
+  const stateDriver = (
     location.state as {
       driver?: {
         id: string;
         name?: string;
         phone?: string;
         licenseNo?: string;
+        badgeNumber?: string;
+        aadharNumber?: string;
+        panNumber?: string;
+        dob?: string;
+        address?: string;
+        joiningDate?: string;
+        imeiNumber?: string;
+        documents?: Record<string, DocState>;
         company?: { id: string };
         companyId?: string;
       };
     } | null
   )?.driver;
-  const isEdit = Boolean(editDriver?.id);
+  const activeDriverId = queryId || stateDriver?.id || '';
+  const isEdit = Boolean(activeDriverId);
+  const editDriver = stateDriver;
 
-  const storageKey = editDriver?.phone
-    ? `driver_docs_${editDriver.phone.trim()}`
-    : editDriver?.id
-      ? `driver_docs_${editDriver.id}`
-      : '';
-
-  const savedData = useMemo(() => {
-    if (!storageKey) return null;
-    try {
-      const raw = localStorage.getItem(storageKey);
-      return raw ? JSON.parse(raw) : null;
-    } catch {
-      return null;
-    }
-  }, [storageKey]);
+  const [previewDoc, setPreviewDoc] = useState<{ label: string; url: string } | null>(null);
 
   const [form, setForm] = useState({
     name: editDriver?.name || '',
     phone: editDriver?.phone || '',
     licenseNo: editDriver?.licenseNo || '',
-    badgeNumber: savedData?.form?.badgeNumber || '',
-    aadharNumber: savedData?.form?.aadharNumber || '',
-    panNumber: savedData?.form?.panNumber || '',
-    dob: savedData?.form?.dob || '',
-    address: savedData?.form?.address || '',
-    joiningDate: savedData?.form?.joiningDate || '',
-    imeiNumber: savedData?.form?.imeiNumber || '',
+    badgeNumber: editDriver?.badgeNumber || '',
+    aadharNumber: editDriver?.aadharNumber || '',
+    panNumber: editDriver?.panNumber || '',
+    dob: editDriver?.dob || '',
+    address: editDriver?.address || '',
+    joiningDate: editDriver?.joiningDate || '',
+    imeiNumber: editDriver?.imeiNumber || '',
     companyId: editDriver?.company?.id || editDriver?.companyId || '',
   });
 
   const [docs, setDocs] = useState<Record<string, DocState>>(
-    savedData?.docs || {
+    editDriver?.documents || {
       DL: { fileName: '', fileUrl: '', expiry: '' },
       Aadhar: { fileName: '', fileUrl: '', expiry: '' },
       'PAN Card': { fileName: '', fileUrl: '', expiry: '' },
@@ -82,6 +81,34 @@ export const RegisterDriver: React.FC = () => {
       'Driver Photo': { fileName: '', fileUrl: '', expiry: '' },
     }
   );
+
+  const { data: freshDriverRes } = useQuery({
+    queryKey: ['driver-detail', activeDriverId],
+    queryFn: () => adminApi.getDriver(activeDriverId),
+    enabled: Boolean(activeDriverId),
+  });
+
+  React.useEffect(() => {
+    const d = freshDriverRes?.data;
+    if (!d) return;
+    setForm((prev) => ({
+      ...prev,
+      name: d.name || prev.name,
+      phone: d.phone || prev.phone,
+      licenseNo: d.licenseNo || prev.licenseNo,
+      badgeNumber: d.badgeNumber || prev.badgeNumber,
+      aadharNumber: d.aadharNumber || prev.aadharNumber,
+      panNumber: d.panNumber || prev.panNumber,
+      dob: d.dob || prev.dob,
+      address: d.address || prev.address,
+      joiningDate: d.joiningDate || prev.joiningDate,
+      imeiNumber: d.imeiNumber || prev.imeiNumber,
+      companyId: d.companyId || prev.companyId,
+    }));
+    if (d.documents) {
+      setDocs((prev) => ({ ...prev, ...d.documents }));
+    }
+  }, [freshDriverRes]);
 
   const expiringDocs = useMemo(() => {
     const today = new Date();
@@ -109,12 +136,15 @@ export const RegisterDriver: React.FC = () => {
 
   const saveMutation = useMutation({
     mutationFn: (payload: Record<string, unknown>) =>
-      isEdit && editDriver
-        ? adminApi.updateDriver(editDriver.id, payload)
+      isEdit && activeDriverId
+        ? adminApi.updateDriver(activeDriverId, payload)
         : adminApi.createDriver(payload),
     onSuccess: () => {
       toast.success(isEdit ? 'Driver updated successfully' : 'Driver registered successfully');
       queryClient.invalidateQueries({ queryKey: ['drivers'] });
+      if (activeDriverId) {
+        queryClient.invalidateQueries({ queryKey: ['driver-detail', activeDriverId] });
+      }
       navigate('/drivers');
     },
     onError: (err: unknown) => {
@@ -129,13 +159,28 @@ export const RegisterDriver: React.FC = () => {
 
   const handleFileChange = (key: string, file?: File) => {
     if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('File must be smaller than 5 MB');
+      return;
+    }
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       const dataUrl = typeof reader.result === 'string' ? reader.result : '';
-      setDocs((prev) => ({
-        ...prev,
-        [key]: { ...prev[key], fileName: file.name, fileUrl: dataUrl },
-      }));
+      const updatedDocs = {
+        ...docs,
+        [key]: { ...docs[key], fileName: file.name, fileUrl: dataUrl },
+      };
+      setDocs(updatedDocs);
+      if (isEdit && activeDriverId) {
+        try {
+          await adminApi.updateDriver(activeDriverId, { documents: updatedDocs });
+          queryClient.invalidateQueries({ queryKey: ['drivers'] });
+          queryClient.invalidateQueries({ queryKey: ['driver-detail', activeDriverId] });
+          toast.success(`${key} document saved to database`);
+        } catch {
+          toast.error(`Failed to save ${key} document to database`);
+        }
+      }
     };
     reader.readAsDataURL(file);
   };
@@ -156,36 +201,18 @@ export const RegisterDriver: React.FC = () => {
         );
       });
     }
-    try {
-      const key = form.phone.trim()
-        ? `driver_docs_${form.phone.trim()}`
-        : editDriver?.id
-          ? `driver_docs_${editDriver.id}`
-          : '';
-      if (key) {
-        localStorage.setItem(
-          key,
-          JSON.stringify({
-            form: {
-              badgeNumber: form.badgeNumber,
-              aadharNumber: form.aadharNumber,
-              panNumber: form.panNumber,
-              dob: form.dob,
-              address: form.address,
-              joiningDate: form.joiningDate,
-              imeiNumber: form.imeiNumber,
-            },
-            docs,
-          })
-        );
-      }
-    } catch {
-      toast.error('Document size too large to store locally');
-    }
     saveMutation.mutate({
       name: form.name.trim(),
       phone: form.phone.trim(),
       licenseNo: form.licenseNo.trim(),
+      badgeNumber: form.badgeNumber.trim(),
+      aadharNumber: form.aadharNumber.trim(),
+      panNumber: form.panNumber.trim().toUpperCase(),
+      dob: form.dob,
+      address: form.address.trim(),
+      joiningDate: form.joiningDate,
+      imeiNumber: form.imeiNumber.trim(),
+      documents: docs,
       companyId: form.companyId || companies[0]?.id || undefined,
     });
   };
@@ -361,15 +388,14 @@ export const RegisterDriver: React.FC = () => {
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-bold text-slate-800">{label}</span>
                     {doc.fileUrl && (
-                      <a
-                        href={doc.fileUrl}
-                        target="_blank"
-                        rel="noreferrer"
+                      <button
+                        type="button"
+                        onClick={() => setPreviewDoc({ label, url: doc.fileUrl })}
                         className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline"
                       >
                         <Eye size={14} />
                         View uploaded document
-                      </a>
+                      </button>
                     )}
                   </div>
 
@@ -432,6 +458,36 @@ export const RegisterDriver: React.FC = () => {
           </button>
         </div>
       </form>
+
+      <Modal
+        isOpen={!!previewDoc}
+        onClose={() => setPreviewDoc(null)}
+        title={previewDoc?.label || 'Document Preview'}
+        size="xl"
+        footer={
+          <button type="button" onClick={() => setPreviewDoc(null)} className="btn-secondary">
+            Close
+          </button>
+        }
+      >
+        {previewDoc && (
+          previewDoc.url.startsWith('data:application/pdf') ? (
+            <iframe
+              src={previewDoc.url}
+              title={previewDoc.label}
+              className="w-full h-[70vh] rounded-xl border border-slate-200"
+            />
+          ) : (
+            <div className="flex justify-center bg-slate-50 rounded-xl border border-slate-200 p-3">
+              <img
+                src={previewDoc.url}
+                alt={previewDoc.label}
+                className="max-h-[70vh] object-contain rounded-lg"
+              />
+            </div>
+          )
+        )}
+      </Modal>
     </div>
   );
 };

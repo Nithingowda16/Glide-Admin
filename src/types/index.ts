@@ -54,6 +54,14 @@ export interface Driver {
   name: string;
   phone: string;
   licenseNo: string;
+  badgeNumber?: string;
+  aadharNumber?: string;
+  panNumber?: string;
+  dob?: string;
+  address?: string;
+  joiningDate?: string;
+  imeiNumber?: string;
+  documents?: Record<string, { fileName: string; fileUrl: string; expiry: string }>;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;

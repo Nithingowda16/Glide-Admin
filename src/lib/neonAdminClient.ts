@@ -630,7 +630,15 @@ export async function getDriversFromNeon(): Promise<any> {
       ADD COLUMN IF NOT EXISTS car_left_side_url TEXT,
       ADD COLUMN IF NOT EXISTS last_face_verified_at TIMESTAMPTZ,
       ADD COLUMN IF NOT EXISTS consecutive_cancellations INTEGER DEFAULT 0,
-      ADD COLUMN IF NOT EXISTS penalty_amount DOUBLE PRECISION DEFAULT 0
+      ADD COLUMN IF NOT EXISTS penalty_amount DOUBLE PRECISION DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS badge_number TEXT,
+      ADD COLUMN IF NOT EXISTS aadhar_number TEXT,
+      ADD COLUMN IF NOT EXISTS pan_number TEXT,
+      ADD COLUMN IF NOT EXISTS dob TEXT,
+      ADD COLUMN IF NOT EXISTS address TEXT,
+      ADD COLUMN IF NOT EXISTS joining_date TEXT,
+      ADD COLUMN IF NOT EXISTS imei_number TEXT,
+      ADD COLUMN IF NOT EXISTS documents_json JSONB
     `;
   } catch (_) {}
   const rows = await sql`
@@ -656,6 +664,14 @@ export async function getDriversFromNeon(): Promise<any> {
       name: d.name,
       phone: d.phone,
       licenseNo: d.license_no,
+      badgeNumber: d.badge_number || '',
+      aadharNumber: d.aadhar_number || '',
+      panNumber: d.pan_number || '',
+      dob: d.dob || '',
+      address: d.address || '',
+      joiningDate: d.joining_date || '',
+      imeiNumber: d.imei_number || '',
+      documents: d.documents_json || undefined,
       vehicle: d.vehicle_id || d.vehicle_reg
         ? { id: d.vehicle_id || d.id, registrationNo: d.vehicle_reg, model: d.vehicle_model }
         : undefined,
@@ -777,8 +793,41 @@ export async function getDriverLogsFromNeon(driverId?: string): Promise<any> {
 }
 
 export async function getDriverFromNeon(id: string) {
+  try {
+    await sql`
+      ALTER TABLE drivers
+      ADD COLUMN IF NOT EXISTS badge_number TEXT,
+      ADD COLUMN IF NOT EXISTS aadhar_number TEXT,
+      ADD COLUMN IF NOT EXISTS pan_number TEXT,
+      ADD COLUMN IF NOT EXISTS dob TEXT,
+      ADD COLUMN IF NOT EXISTS address TEXT,
+      ADD COLUMN IF NOT EXISTS joining_date TEXT,
+      ADD COLUMN IF NOT EXISTS imei_number TEXT,
+      ADD COLUMN IF NOT EXISTS documents_json JSONB
+    `;
+  } catch (_) {}
   const rows = await sql`SELECT * FROM drivers WHERE id = ${id} LIMIT 1`;
-  return wrap(rows[0] || null);
+  const d: any = rows[0];
+  if (!d) return wrap(null);
+  return wrap({
+    id: d.id,
+    userId: d.user_id,
+    companyId: d.company_id,
+    name: d.name,
+    phone: d.phone,
+    licenseNo: d.license_no,
+    badgeNumber: d.badge_number || '',
+    aadharNumber: d.aadhar_number || '',
+    panNumber: d.pan_number || '',
+    dob: d.dob || '',
+    address: d.address || '',
+    joiningDate: d.joining_date || '',
+    imeiNumber: d.imei_number || '',
+    documents: d.documents_json || undefined,
+    isActive: d.is_active,
+    createdAt: d.created_at,
+    updatedAt: d.updated_at,
+  });
 }
 
 export async function createDriverInNeon(data: Record<string, any>) {
@@ -808,9 +857,32 @@ export async function createDriverInNeon(data: Record<string, any>) {
   }
 
   try {
+    const docsJson = data.documents ? JSON.stringify(data.documents) : null;
+    try {
+      await sql`
+        ALTER TABLE drivers
+        ADD COLUMN IF NOT EXISTS badge_number TEXT,
+        ADD COLUMN IF NOT EXISTS aadhar_number TEXT,
+        ADD COLUMN IF NOT EXISTS pan_number TEXT,
+        ADD COLUMN IF NOT EXISTS dob TEXT,
+        ADD COLUMN IF NOT EXISTS address TEXT,
+        ADD COLUMN IF NOT EXISTS joining_date TEXT,
+        ADD COLUMN IF NOT EXISTS imei_number TEXT,
+        ADD COLUMN IF NOT EXISTS documents_json JSONB
+      `;
+    } catch (_) {}
     const rows = await sql`
-      INSERT INTO drivers (user_id, company_id, name, phone, license_no, is_active)
-      VALUES (${userId}, ${companyId}, ${data.name}, ${data.phone}, ${data.licenseNo || 'DL-KA-01'}, true)
+      INSERT INTO drivers (
+        user_id, company_id, name, phone, license_no,
+        badge_number, aadhar_number, pan_number, dob, address, joining_date, imei_number,
+        documents_json, is_active
+      )
+      VALUES (
+        ${userId}, ${companyId}, ${data.name}, ${data.phone}, ${data.licenseNo || 'DL-KA-01'},
+        ${data.badgeNumber || ''}, ${data.aadharNumber || ''}, ${data.panNumber || ''},
+        ${data.dob || ''}, ${data.address || ''}, ${data.joiningDate || ''}, ${data.imeiNumber || ''},
+        ${docsJson}::jsonb, true
+      )
       RETURNING *
     `;
     return wrap(rows[0]);
@@ -823,11 +895,33 @@ export async function createDriverInNeon(data: Record<string, any>) {
 }
 
 export async function updateDriverInNeon(id: string, data: Record<string, any>) {
+  const docsJson = data.documents ? JSON.stringify(data.documents) : null;
+  try {
+    await sql`
+      ALTER TABLE drivers
+      ADD COLUMN IF NOT EXISTS badge_number TEXT,
+      ADD COLUMN IF NOT EXISTS aadhar_number TEXT,
+      ADD COLUMN IF NOT EXISTS pan_number TEXT,
+      ADD COLUMN IF NOT EXISTS dob TEXT,
+      ADD COLUMN IF NOT EXISTS address TEXT,
+      ADD COLUMN IF NOT EXISTS joining_date TEXT,
+      ADD COLUMN IF NOT EXISTS imei_number TEXT,
+      ADD COLUMN IF NOT EXISTS documents_json JSONB
+    `;
+  } catch (_) {}
   const rows = await sql`
     UPDATE drivers
     SET name = coalesce(${data.name ?? null}, name),
         phone = coalesce(${data.phone ?? null}, phone),
         license_no = coalesce(${data.licenseNo ?? null}, license_no),
+        badge_number = coalesce(${data.badgeNumber ?? null}, badge_number),
+        aadhar_number = coalesce(${data.aadharNumber ?? null}, aadhar_number),
+        pan_number = coalesce(${data.panNumber ?? null}, pan_number),
+        dob = coalesce(${data.dob ?? null}, dob),
+        address = coalesce(${data.address ?? null}, address),
+        joining_date = coalesce(${data.joiningDate ?? null}, joining_date),
+        imei_number = coalesce(${data.imeiNumber ?? null}, imei_number),
+        documents_json = coalesce(${docsJson}::jsonb, documents_json),
         updated_at = NOW()
     WHERE id = ${id}
     RETURNING *

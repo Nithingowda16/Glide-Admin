@@ -32,6 +32,7 @@ export const Drivers: React.FC = () => {
   const [logsFilterDriverId, setLogsFilterDriverId] = useState<string | undefined>(undefined);
   const [logsSearch, setLogsSearch] = useState('');
   const [toggleTarget, setToggleTarget] = useState<Driver | null>(null);
+  const [previewDoc, setPreviewDoc] = useState<{ label: string; url: string } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Driver | null>(null);
 
   const { data: logsData, isLoading: logsLoading } = useQuery({
@@ -205,7 +206,7 @@ export const Drivers: React.FC = () => {
           </button>
           {canRegisterDriver && (
             <button
-              onClick={() => navigate('/drivers/register', { state: { driver } })}
+              onClick={() => navigate(`/drivers/register?id=${driver.id}`, { state: { driver } })}
               className="p-1.5 rounded hover:bg-slate-100 text-slate-500 hover:text-amber-600"
               title="Edit Driver"
             >
@@ -541,6 +542,41 @@ export const Drivers: React.FC = () => {
               )}
             </div>
 
+            {/* Compliance Documents from Neon DB */}
+            {detailDriver.documents && Object.values(detailDriver.documents).some((d: any) => d?.fileUrl) && (
+              <div className="space-y-2 border-t border-border pt-4">
+                <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Compliance Documents
+                </h4>
+                <div className="space-y-2">
+                  {Object.entries(detailDriver.documents)
+                    .filter(([, doc]: [string, any]) => doc?.fileUrl)
+                    .map(([docName, doc]: [string, any]) => (
+                      <div
+                        key={docName}
+                        className="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-slate-200 bg-slate-50"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-slate-800 truncate">{docName}</p>
+                          <p className="text-[11px] text-slate-500 truncate">
+                            {doc.fileName || 'Uploaded'}
+                            {doc.expiry ? ` • Exp: ${doc.expiry}` : ''}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewDoc({ label: docName, url: doc.fileUrl })}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 shrink-0"
+                        >
+                          <Eye size={12} />
+                          View
+                        </button>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            )}
+
             <div className="space-y-2 text-xs text-slate-400 border-t border-border pt-4">
               <p>Onboarded: {formatDate(detailDriver.createdAt)}</p>
               <p>Last Sync: {formatDate(detailDriver.updatedAt)}</p>
@@ -548,6 +584,36 @@ export const Drivers: React.FC = () => {
           </div>
         )}
       </Drawer>
+
+      <Modal
+        isOpen={!!previewDoc}
+        onClose={() => setPreviewDoc(null)}
+        title={previewDoc?.label || 'Document Preview'}
+        size="xl"
+        footer={
+          <button type="button" onClick={() => setPreviewDoc(null)} className="btn-secondary">
+            Close
+          </button>
+        }
+      >
+        {previewDoc && (
+          previewDoc.url.startsWith('data:application/pdf') ? (
+            <iframe
+              src={previewDoc.url}
+              title={previewDoc.label}
+              className="w-full h-[70vh] rounded-xl border border-slate-200"
+            />
+          ) : (
+            <div className="flex justify-center bg-slate-50 rounded-xl border border-slate-200 p-3">
+              <img
+                src={previewDoc.url}
+                alt={previewDoc.label}
+                className="max-h-[70vh] object-contain rounded-lg"
+              />
+            </div>
+          )
+        )}
+      </Modal>
 
       <ConfirmDialog
         isOpen={!!toggleTarget}

@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Upload, Eye, FileText, AlertTriangle } from 'lucide-react';
 import { adminApi } from '../lib/api';
+import { Modal } from '../components/ui/Modal';
 import toast from 'react-hot-toast';
 
 interface DocState {
@@ -39,6 +40,7 @@ export const RegisterVehicle: React.FC = () => {
   const activeVehicleId = queryId || stateVehicle?.id || '';
   const isEdit = Boolean(activeVehicleId);
   const editVehicle = stateVehicle;
+  const [previewDoc, setPreviewDoc] = useState<{ label: string; url: string } | null>(null);
 
   const { data: freshVehicleRes } = useQuery({
     queryKey: ['vehicle-detail', activeVehicleId],
@@ -377,15 +379,14 @@ export const RegisterVehicle: React.FC = () => {
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-bold text-slate-800">{docKey}</span>
                     {doc.fileUrl && (
-                      <a
-                        href={doc.fileUrl}
-                        target="_blank"
-                        rel="noreferrer"
+                      <button
+                        type="button"
+                        onClick={() => setPreviewDoc({ label: docKey, url: doc.fileUrl })}
                         className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline"
                       >
                         <Eye size={14} />
                         View uploaded document
-                      </a>
+                      </button>
                     )}
                   </div>
 
@@ -448,6 +449,36 @@ export const RegisterVehicle: React.FC = () => {
           </button>
         </div>
       </form>
+
+      <Modal
+        isOpen={!!previewDoc}
+        onClose={() => setPreviewDoc(null)}
+        title={previewDoc?.label || 'Document Preview'}
+        size="xl"
+        footer={
+          <button type="button" onClick={() => setPreviewDoc(null)} className="btn-secondary">
+            Close
+          </button>
+        }
+      >
+        {previewDoc && (
+          previewDoc.url.startsWith('data:application/pdf') ? (
+            <iframe
+              src={previewDoc.url}
+              title={previewDoc.label}
+              className="w-full h-[70vh] rounded-xl border border-slate-200"
+            />
+          ) : (
+            <div className="flex justify-center bg-slate-50 rounded-xl border border-slate-200 p-3">
+              <img
+                src={previewDoc.url}
+                alt={previewDoc.label}
+                className="max-h-[70vh] object-contain rounded-lg"
+              />
+            </div>
+          )
+        )}
+      </Modal>
     </div>
   );
 };
