@@ -883,18 +883,19 @@ export async function createDriverInNeon(data: Record<string, any>) {
         ADD COLUMN IF NOT EXISTS documents_json JSONB
       `;
     } catch (_) {}
+    const driverPhotoUrl = data.documents?.['Driver Photo']?.fileUrl || null;
     const rows = await sql`
       INSERT INTO drivers (
         user_id, company_id, name, phone, license_no,
         badge_number, aadhar_number, pan_number, dob, gender, blood_group, emergency_contact, address, joining_date, imei_number,
-        documents_json, is_active
+        documents_json, face_photo_url, is_active
       )
       VALUES (
         ${userId}, ${companyId}, ${data.name}, ${data.phone}, ${data.licenseNo || 'DL-KA-01'},
         ${data.badgeNumber || ''}, ${data.aadharNumber || ''}, ${data.panNumber || ''},
         ${data.dob || ''}, ${data.gender || ''}, ${data.bloodGroup || ''}, ${data.emergencyContact || ''},
         ${data.address || ''}, ${data.joiningDate || ''}, ${data.imeiNumber || ''},
-        ${docsJson}::jsonb, true
+        ${docsJson}::jsonb, ${driverPhotoUrl}, true
       )
       RETURNING *
     `;
@@ -925,6 +926,7 @@ export async function updateDriverInNeon(id: string, data: Record<string, any>) 
       ADD COLUMN IF NOT EXISTS documents_json JSONB
     `;
   } catch (_) {}
+  const driverPhotoUrl = data.documents?.['Driver Photo']?.fileUrl || null;
   const rows = await sql`
     UPDATE drivers
     SET name = coalesce(${data.name ?? null}, name),
@@ -941,6 +943,7 @@ export async function updateDriverInNeon(id: string, data: Record<string, any>) 
         joining_date = coalesce(${data.joiningDate ?? null}, joining_date),
         imei_number = coalesce(${data.imeiNumber ?? null}, imei_number),
         documents_json = coalesce(${docsJson}::jsonb, documents_json),
+        face_photo_url = coalesce(${driverPhotoUrl}, face_photo_url),
         updated_at = NOW()
     WHERE id = ${id}
     RETURNING *
