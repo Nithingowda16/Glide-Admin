@@ -50,7 +50,7 @@ export async function loginWithNeon(email: string, password: string) {
     throw {
       response: {
         data: {
-          message: 'Access revoked for @atharvatravels.com. Please use your @glider.com email.',
+          message: 'Invalid email or password.',
         },
       },
     };
