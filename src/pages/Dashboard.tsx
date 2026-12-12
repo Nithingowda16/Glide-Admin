@@ -117,7 +117,13 @@ export const Dashboard: React.FC = () => {
       </div>
 
       {/* KPI Cards Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div
+        className={
+          isInductionAdmin
+            ? 'grid grid-cols-1 sm:grid-cols-2 gap-4'
+            : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4'
+        }
+      >
         <KPICard
           title="Total Trips"
           value={formatNumber(stats.totalTrips)}
@@ -127,24 +133,28 @@ export const Dashboard: React.FC = () => {
           accentColor="#0f172a"
           loading={isLoading}
         />
-        <KPICard
-          title="Total Platform Revenue"
-          value={formatCurrency(stats.totalRevenue)}
-          change="Total trip volume"
-          changeType="positive"
-          icon={<IndianRupee size={20} />}
-          accentColor="#f59e0b"
-          loading={isLoading}
-        />
-        <KPICard
-          title="Active Vendors"
-          value={formatNumber(stats.activeVendors)}
-          change="Verified partners"
-          changeType="positive"
-          icon={<Building2 size={20} />}
-          accentColor="#10b981"
-          loading={isLoading}
-        />
+        {!isInductionAdmin && (
+          <KPICard
+            title="Total Platform Revenue"
+            value={formatCurrency(stats.totalRevenue)}
+            change="Total trip volume"
+            changeType="positive"
+            icon={<IndianRupee size={20} />}
+            accentColor="#f59e0b"
+            loading={isLoading}
+          />
+        )}
+        {!isInductionAdmin && (
+          <KPICard
+            title="Active Vendors"
+            value={formatNumber(stats.activeVendors)}
+            change="Verified partners"
+            changeType="positive"
+            icon={<Building2 size={20} />}
+            accentColor="#10b981"
+            loading={isLoading}
+          />
+        )}
         <KPICard
           title="Active Vehicles"
           value={formatNumber(stats.activeDrivers)}
@@ -156,6 +166,8 @@ export const Dashboard: React.FC = () => {
         />
       </div>
 
+      {!isInductionAdmin && (
+      <>
       {/* Vendor Mobility Operations Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <KPICard
@@ -535,6 +547,8 @@ export const Dashboard: React.FC = () => {
         </div>
         )}
       </div>
+      </>
+      )}
     </div>
   );
 };
