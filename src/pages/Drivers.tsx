@@ -10,7 +10,7 @@ import { Drawer } from '../components/ui/Drawer';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { formatCurrency, formatDate } from '../lib/utils';
 import { Driver } from '../types';
-import { Plus, Users, Phone, Award, Car, Check, Ban, Eye, Edit, Trash2, FileText, ShieldCheck } from 'lucide-react';
+import { Users, Phone, Award, Car, Check, Ban, Eye, Edit, Trash2, FileText, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { canAccessRoute } from '../lib/roles';
 import toast from 'react-hot-toast';
@@ -254,15 +254,6 @@ export const Drivers: React.FC = () => {
             <FileText size={16} />
             Driver Logs
           </button>
-          {canRegisterDriver && (
-            <button
-              onClick={() => navigate('/drivers/register')}
-              className="btn-primary"
-            >
-              <Plus size={16} />
-              Add Driver
-            </button>
-          )}
         </div>
       </div>
 
