@@ -466,7 +466,7 @@ export const RegisterDriver: React.FC = () => {
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {DRIVER_DOC_TYPES.map(({ key, label, hasExpiry }) => {
+            {DRIVER_DOC_TYPES.filter((d) => d.key !== 'Driver Photo').map(({ key, label, hasExpiry }) => {
               const doc = docs[key];
               return (
                 <div
