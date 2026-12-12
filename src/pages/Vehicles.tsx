@@ -6,9 +6,11 @@ import { DataTable, Column } from '../components/ui/DataTable';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { SearchBar } from '../components/ui/SearchBar';
 import { Modal } from '../components/ui/Modal';
+import { Drawer } from '../components/ui/Drawer';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { formatDate } from '../lib/utils';
 import { Vehicle } from '../types';
-import { Car, UserCheck, Edit, Check, Ban, Trash2 } from 'lucide-react';
+import { Car, UserCheck, Edit, Check, Ban, Trash2, Eye } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { canAccessRoute } from '../lib/roles';
 import toast from 'react-hot-toast';
@@ -23,6 +25,8 @@ export const Vehicles: React.FC = () => {
 
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [editVehicle, setEditVehicle] = useState<Vehicle | null>(null);
+  const [detailVehicle, setDetailVehicle] = useState<Vehicle | null>(null);
+  const [previewDoc, setPreviewDoc] = useState<{ label: string; url: string } | null>(null);
   const [assignTarget, setAssignTarget] = useState<Vehicle | null>(null);
   const [selectedDriverId, setSelectedDriverId] = useState('');
   const [toggleTarget, setToggleTarget] = useState<Vehicle | null>(null);
@@ -187,6 +191,13 @@ export const Vehicles: React.FC = () => {
       render: (v) => (
         <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
           <button
+            onClick={() => setDetailVehicle(v)}
+            className="p-1.5 rounded hover:bg-slate-100 text-slate-500 hover:text-slate-700"
+            title="View Details"
+          >
+            <Eye size={16} />
+          </button>
+          <button
             onClick={() => {
               setAssignTarget(v);
               setSelectedDriverId(v.driver?.id || '');
@@ -257,6 +268,7 @@ export const Vehicles: React.FC = () => {
         totalPages={totalPages}
         total={total}
         onPageChange={setPage}
+        onRowClick={(v) => setDetailVehicle(v)}
         emptyTitle="No vehicles found"
         emptyMessage="Add new transport vehicles to the fleet to enable driver assignments."
       />
@@ -451,6 +463,177 @@ export const Vehicles: React.FC = () => {
         variant="danger"
         loading={deleteMutation.isPending}
       />
+
+      {/* Vehicle Detail Drawer */}
+      <Drawer
+        isOpen={!!detailVehicle}
+        onClose={() => setDetailVehicle(null)}
+        title="Vehicle Details"
+        width="lg"
+      >
+        {detailVehicle && (
+          <div className="p-6 space-y-6">
+            <div className="flex items-start justify-between border-b border-border pb-5">
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 rounded-xl bg-slate-900 text-amber-400 flex items-center justify-center">
+                  <Car size={22} />
+                </div>
+                <div>
+                  <h3 className="text-xl font-bold text-slate-900 font-mono">
+                    {detailVehicle.registrationNo}
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {detailVehicle.brand ? `${detailVehicle.brand} ` : ''}
+                    {detailVehicle.model || detailVehicle.type}
+                  </p>
+                </div>
+              </div>
+              <StatusBadge status={detailVehicle.isActive ? 'ACTIVE' : 'INACTIVE'} />
+            </div>
+
+            <div className="space-y-3">
+              <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                Vehicle Specifications
+              </h4>
+              <div className="bg-slate-50 p-4 rounded-lg border border-border space-y-2 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Vehicle Type:</span>
+                  <span className="font-medium text-slate-800">{detailVehicle.type || '-'}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Brand:</span>
+                  <span className="font-medium text-slate-800">{detailVehicle.brand || '-'}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Model:</span>
+                  <span className="font-medium text-slate-800">{detailVehicle.model || '-'}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Vehicle Color:</span>
+                  <span className="font-medium text-slate-800">{detailVehicle.color || '-'}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Fuel Type:</span>
+                  <span className="font-medium text-slate-800">{detailVehicle.fuelType || '-'}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Seating Capacity:</span>
+                  <span className="font-medium text-slate-800">{detailVehicle.capacity} Seater</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Registered Date:</span>
+                  <span className="font-medium text-slate-800">
+                    {detailVehicle.registeredDate || '-'}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Engine Number:</span>
+                  <span className="font-mono font-medium text-slate-800">
+                    {detailVehicle.engineNumber || '-'}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Chassis Number:</span>
+                  <span className="font-mono font-medium text-slate-800">
+                    {detailVehicle.chassisNumber || '-'}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                Assignment & Partner
+              </h4>
+              <div className="bg-slate-50 p-4 rounded-lg border border-border space-y-2 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Transport Partner:</span>
+                  <span className="font-medium text-slate-800">
+                    {detailVehicle.companyName || detailVehicle.companyId || '-'}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Assigned Driver:</span>
+                  <span className="font-medium text-slate-800">
+                    {detailVehicle.driver?.name || 'Unassigned'}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Compliance Documents from Neon DB */}
+            {detailVehicle.documents &&
+              Object.values(detailVehicle.documents).some((d) => d?.fileUrl) && (
+                <div className="space-y-2 border-t border-border pt-4">
+                  <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Compliance Documents
+                  </h4>
+                  <div className="space-y-2">
+                    {Object.entries(detailVehicle.documents)
+                      .filter(([, doc]) => doc?.fileUrl)
+                      .map(([docName, doc]) => (
+                        <div
+                          key={docName}
+                          className="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-slate-200 bg-slate-50"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-slate-800 truncate">
+                              {docName}
+                            </p>
+                            <p className="text-[11px] text-slate-500 truncate">
+                              {doc.fileName || 'Uploaded'}
+                              {doc.expiry ? ` • Exp: ${doc.expiry}` : ''}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setPreviewDoc({ label: docName, url: doc.fileUrl })}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 shrink-0"
+                          >
+                            <Eye size={12} />
+                            View
+                          </button>
+                        </div>
+                      ))}
+                  </div>
+                </div>
+              )}
+
+            <div className="space-y-2 text-xs text-slate-400 border-t border-border pt-4">
+              <p>Added: {formatDate(detailVehicle.createdAt)}</p>
+            </div>
+          </div>
+        )}
+      </Drawer>
+
+      <Modal
+        isOpen={!!previewDoc}
+        onClose={() => setPreviewDoc(null)}
+        title={previewDoc?.label || 'Document Preview'}
+        size="xl"
+        footer={
+          <button type="button" onClick={() => setPreviewDoc(null)} className="btn-secondary">
+            Close
+          </button>
+        }
+      >
+        {previewDoc &&
+          (previewDoc.url.startsWith('data:application/pdf') ? (
+            <iframe
+              src={previewDoc.url}
+              title={previewDoc.label}
+              className="w-full h-[70vh] rounded-xl border border-slate-200"
+            />
+          ) : (
+            <div className="flex justify-center bg-slate-50 rounded-xl border border-slate-200 p-3">
+              <img
+                src={previewDoc.url}
+                alt={previewDoc.label}
+                className="max-h-[70vh] object-contain rounded-lg"
+              />
+            </div>
+          ))}
+      </Modal>
     </div>
   );
 };

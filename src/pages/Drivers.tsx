@@ -411,9 +411,17 @@ export const Drivers: React.FC = () => {
           <div className="p-6 space-y-6">
             <div className="flex items-start justify-between border-b border-border pb-5">
               <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-full bg-slate-900 text-amber-400 font-bold text-lg flex items-center justify-center">
-                  {detailDriver.name.slice(0, 1)}
-                </div>
+                {detailDriver.documents?.['Driver Photo']?.fileUrl ? (
+                  <img
+                    src={detailDriver.documents['Driver Photo'].fileUrl}
+                    alt={detailDriver.name}
+                    className="w-12 h-12 rounded-full object-cover border border-slate-200"
+                  />
+                ) : (
+                  <div className="w-12 h-12 rounded-full bg-slate-900 text-amber-400 font-bold text-lg flex items-center justify-center">
+                    {detailDriver.name.slice(0, 1)}
+                  </div>
+                )}
                 <div>
                   <h3 className="text-xl font-bold text-slate-900">{detailDriver.name}</h3>
                   <p className="text-xs text-slate-500 font-mono">{detailDriver.phone}</p>
@@ -468,6 +476,65 @@ export const Drivers: React.FC = () => {
                     </div>
                   </>
                 )}
+              </div>
+            </div>
+
+            {/* Personal & KYC Details */}
+            <div className="space-y-3">
+              <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                Personal & KYC Details
+              </h4>
+              <div className="bg-slate-50 p-4 rounded-lg border border-border space-y-2 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Badge Number:</span>
+                  <span className="font-mono font-medium text-slate-800">
+                    {detailDriver.badgeNumber || '-'}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Aadhar Number:</span>
+                  <span className="font-mono font-medium text-slate-800">
+                    {detailDriver.aadharNumber || '-'}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">PAN Number:</span>
+                  <span className="font-mono font-medium text-slate-800">
+                    {detailDriver.panNumber || '-'}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Date of Birth:</span>
+                  <span className="font-medium text-slate-800">{detailDriver.dob || '-'}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Gender:</span>
+                  <span className="font-medium text-slate-800">{detailDriver.gender || '-'}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Blood Group:</span>
+                  <span className="font-medium text-slate-800">
+                    {detailDriver.bloodGroup || '-'}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Joining Date:</span>
+                  <span className="font-medium text-slate-800">
+                    {detailDriver.joiningDate || '-'}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Emergency Contact:</span>
+                  <span className="font-mono font-medium text-slate-800">
+                    {detailDriver.emergencyContact || '-'}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-4 pt-1 border-t border-slate-200/70">
+                  <span className="text-slate-500 shrink-0">Address:</span>
+                  <span className="font-medium text-slate-800 text-right">
+                    {detailDriver.address || '-'}
+                  </span>
+                </div>
               </div>
             </div>
 
