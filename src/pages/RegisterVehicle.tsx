@@ -17,7 +17,9 @@ export const RegisterVehicle: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
-  const editVehicle = (location.state as { vehicle?: {
+  const searchParams = new URLSearchParams(location.search);
+  const queryId = searchParams.get('id') || '';
+  const stateVehicle = (location.state as { vehicle?: {
     id: string;
     registrationNo?: string;
     type?: string;
@@ -34,7 +36,37 @@ export const RegisterVehicle: React.FC = () => {
     companyId?: string;
     driver?: { name?: string; phone?: string };
   } } | null)?.vehicle;
-  const isEdit = Boolean(editVehicle?.id);
+  const activeVehicleId = queryId || stateVehicle?.id || '';
+  const isEdit = Boolean(activeVehicleId);
+  const editVehicle = stateVehicle;
+
+  const { data: freshVehicleRes } = useQuery({
+    queryKey: ['vehicle-detail', activeVehicleId],
+    queryFn: () => adminApi.getVehicle(activeVehicleId),
+    enabled: Boolean(activeVehicleId),
+  });
+
+  React.useEffect(() => {
+    const v = freshVehicleRes?.data;
+    if (!v) return;
+    setForm((prev) => ({
+      ...prev,
+      registrationNo: v.registrationNo || prev.registrationNo,
+      registeredDate: v.registeredDate || prev.registeredDate,
+      engineNumber: v.engineNumber || prev.engineNumber,
+      chassisNumber: v.chassisNumber || prev.chassisNumber,
+      brand: v.brand || prev.brand,
+      model: v.model || prev.model,
+      color: v.color || prev.color,
+      fuelType: v.fuelType || prev.fuelType,
+      type: v.type || prev.type,
+      seatingCapacity: v.capacity ? String(v.capacity) : prev.seatingCapacity,
+      companyId: v.companyId || prev.companyId,
+    }));
+    if (v.documents) {
+      setDocs((prev) => ({ ...prev, ...v.documents }));
+    }
+  }, [freshVehicleRes]);
 
   const [form, setForm] = useState({
     registrationNo: editVehicle?.registrationNo || '',
@@ -90,12 +122,15 @@ export const RegisterVehicle: React.FC = () => {
 
   const saveMutation = useMutation({
     mutationFn: (payload: Record<string, unknown>) =>
-      isEdit && editVehicle
-        ? adminApi.updateVehicle(editVehicle.id, payload)
+      isEdit && activeVehicleId
+        ? adminApi.updateVehicle(activeVehicleId, payload)
         : adminApi.createVehicle(payload),
     onSuccess: () => {
       toast.success(isEdit ? 'Vehicle updated successfully' : 'Vehicle registered successfully');
       queryClient.invalidateQueries({ queryKey: ['vehicles'] });
+      if (activeVehicleId) {
+        queryClient.invalidateQueries({ queryKey: ['vehicle-detail', activeVehicleId] });
+      }
       navigate('/vehicles');
     },
     onError: () => {
@@ -105,13 +140,28 @@ export const RegisterVehicle: React.FC = () => {
 
   const handleFileChange = (key: string, file?: File) => {
     if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('File must be smaller than 5 MB');
+      return;
+    }
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       const dataUrl = typeof reader.result === 'string' ? reader.result : '';
-      setDocs((prev) => ({
-        ...prev,
-        [key]: { ...prev[key], fileName: file.name, fileUrl: dataUrl },
-      }));
+      const updatedDocs = {
+        ...docs,
+        [key]: { ...docs[key], fileName: file.name, fileUrl: dataUrl },
+      };
+      setDocs(updatedDocs);
+      if (isEdit && activeVehicleId) {
+        try {
+          await adminApi.updateVehicle(activeVehicleId, { documents: updatedDocs });
+          queryClient.invalidateQueries({ queryKey: ['vehicles'] });
+          queryClient.invalidateQueries({ queryKey: ['vehicle-detail', activeVehicleId] });
+          toast.success(`${key} document saved to database`);
+        } catch {
+          toast.error(`Failed to save ${key} document to database`);
+        }
+      }
     };
     reader.readAsDataURL(file);
   };

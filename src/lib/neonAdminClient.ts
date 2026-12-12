@@ -903,7 +903,25 @@ export async function getVehiclesFromNeon(): Promise<any> {
 export async function getVehicleFromNeon(id: string) {
   await ensureVehicleDetailColumns();
   const rows = await sql`SELECT * FROM vehicles WHERE id = ${id} LIMIT 1`;
-  return wrap(rows[0] || null);
+  const v: any = rows[0];
+  if (!v) return wrap(null);
+  return wrap({
+    id: v.id,
+    companyId: v.company_id,
+    registrationNo: v.registration_no,
+    type: v.type,
+    brand: v.brand || '',
+    model: v.model,
+    color: v.color || '',
+    fuelType: v.fuel_type || '',
+    registeredDate: v.registered_date || '',
+    engineNumber: v.engine_number || '',
+    chassisNumber: v.chassis_number || '',
+    documents: v.documents_json || undefined,
+    capacity: v.capacity || 4,
+    isActive: v.is_active,
+    createdAt: v.created_at,
+  });
 }
 
 export async function createVehicleInNeon(data: Record<string, any>) {

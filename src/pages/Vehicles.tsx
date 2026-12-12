@@ -198,7 +198,7 @@ export const Vehicles: React.FC = () => {
           </button>
           {canRegisterVehicle && (
             <button
-              onClick={() => navigate('/vehicles/register', { state: { vehicle: v } })}
+              onClick={() => navigate(`/vehicles/register?id=${v.id}`, { state: { vehicle: v } })}
               className="p-1.5 rounded hover:bg-slate-100 text-slate-500 hover:text-amber-600"
               title="Edit Vehicle"
             >
