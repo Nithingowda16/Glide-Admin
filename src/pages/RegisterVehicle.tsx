@@ -314,26 +314,6 @@ export const RegisterVehicle: React.FC = () => {
                 className="input-field"
               />
             </div>
-            <div>
-              <label className="label">Driver Name</label>
-              <input
-                type="text"
-                placeholder="Enter driver name"
-                value={form.driverName}
-                onChange={(e) => setForm({ ...form, driverName: e.target.value })}
-                className="input-field"
-              />
-            </div>
-            <div>
-              <label className="label">Driver Contact Number</label>
-              <input
-                type="tel"
-                placeholder="+91 98765 43210"
-                value={form.driverPhone}
-                onChange={(e) => setForm({ ...form, driverPhone: e.target.value })}
-                className="input-field"
-              />
-            </div>
           </div>
         </div>
 
