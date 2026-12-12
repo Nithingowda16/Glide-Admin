@@ -36,13 +36,14 @@ import {
 import { DashboardStats, Trip, Payment } from '../types';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { getRoleConfig } from '../lib/roles';
+import { getRoleConfig, normalizeRole } from '../lib/roles';
 
 const COLORS = ['#0f172a', '#f59e0b', '#10b981', '#3b82f6', '#ef4444', '#8b5cf6'];
 
 export const Dashboard: React.FC = () => {
   const { user } = useAuth();
   const canViewFinance = getRoleConfig(user?.role).canApproveFinance;
+  const isInductionAdmin = normalizeRole(user?.role) === 'DRIVER_VEHICLE';
   const { data, isLoading } = useQuery<{ data: DashboardStats }>({
     queryKey: ['adminDashboard'],
     queryFn: () => adminApi.getDashboard(),
@@ -97,20 +98,22 @@ export const Dashboard: React.FC = () => {
             Real-time platform operations and financial insights
           </p>
         </div>
-        <div className="flex items-center gap-3 flex-wrap">
-          <Link to="/livetrips" className="btn-primary">
-            <Route size={16} />
-            View Live Trips
-          </Link>
-          <Link to="/bookings" className="btn-primary">
-            <Clock size={16} />
-            Upcoming Trips
-          </Link>
-          <Link to="/trips?status=PENDING" className="btn-primary">
-            <Route size={16} />
-            Reservations
-          </Link>
-        </div>
+        {!isInductionAdmin && (
+          <div className="flex items-center gap-3 flex-wrap">
+            <Link to="/livetrips" className="btn-primary">
+              <Route size={16} />
+              View Live Trips
+            </Link>
+            <Link to="/bookings" className="btn-primary">
+              <Clock size={16} />
+              Upcoming Trips
+            </Link>
+            <Link to="/trips?status=PENDING" className="btn-primary">
+              <Route size={16} />
+              Reservations
+            </Link>
+          </div>
+        )}
       </div>
 
       {/* KPI Cards Row */}
