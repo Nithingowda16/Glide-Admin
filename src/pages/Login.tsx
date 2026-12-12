@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { Lock, Mail, AlertCircle, ArrowRight, ShieldCheck, X } from 'lucide-react';
+import { Lock, Mail, ArrowRight, ShieldCheck, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export const Login: React.FC = () => {
@@ -9,7 +9,6 @@ export const Login: React.FC = () => {
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [showForgotModal, setShowForgotModal] = useState(false);
 
   const { login } = useAuth();
@@ -17,20 +16,23 @@ export const Login: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !password) {
-      setError('Please provide both email and password');
+    if (!email.trim() || !password.trim()) {
+      toast.error('Please fill the field', { position: 'top-right' });
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      toast.error('Please enter a valid email address', { position: 'top-right' });
       return;
     }
 
     try {
       setLoading(true);
-      setError(null);
       await login(email, password);
-      toast.success('Welcome back to Glider Admin');
+      toast.success('Welcome back to Glider Admin', { position: 'top-right' });
       navigate('/');
     } catch (err: any) {
-      const msg = err?.response?.data?.message || err?.message || 'Invalid credentials';
-      setError(msg);
+      const msg = err?.response?.data?.message || err?.message || 'Invalid email or password.';
+      toast.error(msg, { position: 'top-right' });
     } finally {
       setLoading(false);
     }
@@ -151,8 +153,8 @@ export const Login: React.FC = () => {
               <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight leading-none">
                 Glider Admin
               </h1>
-              <p className="text-xs font-semibold text-emerald-600 mt-1 uppercase tracking-wider">
-                Glider Operations Control Portal
+              <p className="text-xs font-semibold text-emerald-600 mt-1 tracking-normal">
+                Glider operations control portal
               </p>
             </div>
           </div>
@@ -160,20 +162,13 @@ export const Login: React.FC = () => {
           <div className="border-t border-slate-200 pt-7">
             <h2 className="text-lg font-bold text-slate-900 mb-5">Sign In to Portal</h2>
 
-            <form className="space-y-4" onSubmit={handleSubmit}>
-              {error && (
-                <div className="p-3 bg-red-50 border border-red-200 rounded-xl flex items-center gap-2 text-red-700 text-sm">
-                  <AlertCircle size={16} className="flex-shrink-0" />
-                  <span>{error}</span>
-                </div>
-              )}
-
+            <form className="space-y-4" onSubmit={handleSubmit} noValidate>
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5" htmlFor="email">
                   Email Address
                 </label>
                 <div className="relative">
-                  <div className="absolute left-3.5 top-1/2 -translate-y-1/2 flex items-center pr-2.5 border-r border-slate-300 text-slate-500">
+                  <div className="absolute left-4 top-1/2 -translate-y-1/2 flex items-center pr-2.5 border-r border-slate-300 text-slate-500">
                     <Mail size={16} />
                   </div>
                   <input
@@ -185,7 +180,7 @@ export const Login: React.FC = () => {
                     placeholder="admin@glider.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-slate-50/70 pl-12 pr-4 py-3 text-sm text-slate-900 placeholder-slate-400 focus:bg-white focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 transition-all"
+                    className="w-full rounded-full border border-slate-300 bg-slate-50/70 pl-14 pr-5 py-3 text-sm text-slate-900 placeholder-slate-400 focus:bg-white focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 transition-all"
                   />
                 </div>
               </div>
@@ -195,7 +190,7 @@ export const Login: React.FC = () => {
                   Password
                 </label>
                 <div className="relative">
-                  <div className="absolute left-3.5 top-1/2 -translate-y-1/2 flex items-center pr-2.5 border-r border-slate-300 text-slate-500">
+                  <div className="absolute left-4 top-1/2 -translate-y-1/2 flex items-center pr-2.5 border-r border-slate-300 text-slate-500">
                     <Lock size={16} />
                   </div>
                   <input
@@ -207,7 +202,7 @@ export const Login: React.FC = () => {
                     placeholder="••••••••"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-slate-50/70 pl-12 pr-4 py-3 text-sm text-slate-900 placeholder-slate-400 focus:bg-white focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 transition-all"
+                    className="w-full rounded-full border border-slate-300 bg-slate-50/70 pl-14 pr-5 py-3 text-sm text-slate-900 placeholder-slate-400 focus:bg-white focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 transition-all"
                   />
                 </div>
               </div>
@@ -236,7 +231,7 @@ export const Login: React.FC = () => {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 disabled:opacity-60 text-white py-3.5 px-5 rounded-xl font-bold text-sm shadow-lg shadow-emerald-600/25 transition-all cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 disabled:opacity-60 text-white py-3.5 px-6 rounded-full font-bold text-sm shadow-lg shadow-emerald-600/25 transition-all cursor-pointer"
                 >
                   {loading ? (
                     <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
@@ -286,7 +281,7 @@ export const Login: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowForgotModal(false)}
-              className="w-full inline-flex items-center justify-center bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-xl text-sm font-semibold transition-colors cursor-pointer"
+              className="w-full inline-flex items-center justify-center bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-full text-sm font-semibold transition-colors cursor-pointer"
             >
               Close
             </button>
