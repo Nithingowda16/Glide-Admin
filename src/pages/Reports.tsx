@@ -4,9 +4,20 @@ import { adminApi } from '../lib/api';
 import { DataTable, Column } from '../components/ui/DataTable';
 import { formatCurrency, formatDate, downloadCSV } from '../lib/utils';
 import { BarChart3, Download, Calendar, Filter } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
+import { normalizeRole } from '../lib/roles';
+import { InductionReportsView } from '../components/reports/InductionReportsView';
 import toast from 'react-hot-toast';
 
 export const Reports: React.FC = () => {
+  const { user } = useAuth();
+  if (normalizeRole(user?.role) === 'DRIVER_VEHICLE') {
+    return <InductionReportsView />;
+  }
+  return <OperationalReportsView />;
+};
+
+const OperationalReportsView: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'trips' | 'financial' | 'vendors' | 'drivers'>('trips');
   const [startDate, setStartDate] = useState(() => {
     const now = new Date();
