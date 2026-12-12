@@ -1440,8 +1440,9 @@ export async function getWalletTransactionsFromNeon(id: string): Promise<any> {
       amount: parseFloat(t.amount || 0),
       previousBalance: parseFloat(t.previous_balance || 0),
       newBalance: parseFloat(t.new_balance || 0),
-      referenceType: t.reference_type || 'ADMIN_ADJUSTMENT',
-      referenceId: t.reference_id,
+      reference: t.reference || t.reference_type || 'ADMIN_ADJUSTMENT',
+      referenceType: t.reference || t.reference_type || 'ADMIN_ADJUSTMENT',
+      referenceId: t.related_trip_id || t.reference_id,
       description: t.description || '',
       createdAt: t.created_at,
     }))
@@ -1454,11 +1455,19 @@ export async function adjustWalletInNeon(id: string, data: Record<string, any>) 
   const walletRows = await sql`SELECT balance FROM wallets WHERE id = ${id} LIMIT 1`;
   const prevBalance = parseFloat(walletRows[0]?.balance || 0);
   const newBalance = type === 'CREDIT' ? prevBalance + amount : Math.max(0, prevBalance - amount);
+  const reasonText =
+    String(data.reason || data.description || '').trim() ||
+    `Admin ${type.toLowerCase()} adjustment`;
+  const refCode = `ADM-${Date.now()}`;
 
   await sql`UPDATE wallets SET balance = ${newBalance}, updated_at = NOW() WHERE id = ${id}`;
   await sql`
-    INSERT INTO wallet_transactions (wallet_id, type, amount, previous_balance, new_balance, reference_type, description)
-    VALUES (${id}, ${type}, ${amount}, ${prevBalance}, ${newBalance}, 'ADMIN_ADJUSTMENT', ${data.description || `Admin ${type.toLowerCase()} adjustment`})
+    INSERT INTO wallet_transactions (
+      wallet_id, type, amount, previous_balance, new_balance, reference, description, created_at
+    )
+    VALUES (
+      ${id}, ${type}, ${amount}, ${prevBalance}, ${newBalance}, ${refCode}, ${reasonText}, NOW()
+    )
   `;
   return wrap({ id, balance: newBalance, previousBalance: prevBalance });
 }

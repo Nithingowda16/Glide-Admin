@@ -63,6 +63,7 @@ export const Wallets: React.FC = () => {
     onSuccess: () => {
       toast.success('Wallet adjusted with audit trail created');
       queryClient.invalidateQueries({ queryKey: ['wallets'] });
+      queryClient.invalidateQueries({ queryKey: ['walletTransactions'] });
       setAdjustTarget(null);
       setAdjustAmount(0);
       setAdjustReason('');
