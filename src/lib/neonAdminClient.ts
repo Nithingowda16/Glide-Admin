@@ -848,7 +848,24 @@ export async function deleteDriverInNeon(id: string) {
   return wrap({ success: true });
 }
 
+let vehicleDetailColumnsEnsured = false;
+async function ensureVehicleDetailColumns() {
+  if (vehicleDetailColumnsEnsured) return;
+  try {
+    await sql`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS registered_date TEXT`;
+    await sql`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS engine_number TEXT`;
+    await sql`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS chassis_number TEXT`;
+    await sql`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS brand TEXT`;
+    await sql`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS color TEXT`;
+    await sql`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS fuel_type TEXT`;
+    vehicleDetailColumnsEnsured = true;
+  } catch (err) {
+    console.warn('Could not ensure vehicle detail columns:', err);
+  }
+}
+
 export async function getVehiclesFromNeon(): Promise<any> {
+  await ensureVehicleDetailColumns();
   const rows = await sql`
     SELECT v.*, c.name AS company_name, d.id AS assigned_driver_id, d.name AS assigned_driver_name
     FROM vehicles v
@@ -864,7 +881,13 @@ export async function getVehiclesFromNeon(): Promise<any> {
       companyName: v.company_name || 'Atharva Travels',
       registrationNo: v.registration_no,
       type: v.type,
+      brand: v.brand || '',
       model: v.model,
+      color: v.color || '',
+      fuelType: v.fuel_type || '',
+      registeredDate: v.registered_date || '',
+      engineNumber: v.engine_number || '',
+      chassisNumber: v.chassis_number || '',
       capacity: v.capacity || 4,
       isActive: v.is_active,
       createdAt: v.created_at,
@@ -876,25 +899,43 @@ export async function getVehiclesFromNeon(): Promise<any> {
 }
 
 export async function getVehicleFromNeon(id: string) {
+  await ensureVehicleDetailColumns();
   const rows = await sql`SELECT * FROM vehicles WHERE id = ${id} LIMIT 1`;
   return wrap(rows[0] || null);
 }
 
 export async function createVehicleInNeon(data: Record<string, any>) {
+  await ensureVehicleDetailColumns();
   const rows = await sql`
-    INSERT INTO vehicles (company_id, registration_no, type, model, capacity, is_active)
-    VALUES (${data.companyId}, ${data.registrationNo}, ${data.type || 'Sedan'}, ${data.model || ''}, ${data.capacity || 4}, true)
+    INSERT INTO vehicles (
+      company_id, registration_no, type, brand, model, color, fuel_type,
+      registered_date, engine_number, chassis_number, capacity, is_active
+    )
+    VALUES (
+      ${data.companyId}, ${data.registrationNo}, ${data.type || 'Sedan'},
+      ${data.brand || ''}, ${data.model || ''}, ${data.color || ''},
+      ${data.fuelType || ''}, ${data.registeredDate || ''},
+      ${data.engineNumber || ''}, ${data.chassisNumber || ''},
+      ${data.capacity || 4}, true
+    )
     RETURNING *
   `;
   return wrap(rows[0]);
 }
 
 export async function updateVehicleInNeon(id: string, data: Record<string, any>) {
+  await ensureVehicleDetailColumns();
   const rows = await sql`
     UPDATE vehicles
     SET registration_no = coalesce(${data.registrationNo ?? null}, registration_no),
         type = coalesce(${data.type ?? null}, type),
+        brand = coalesce(${data.brand ?? null}, brand),
         model = coalesce(${data.model ?? null}, model),
+        color = coalesce(${data.color ?? null}, color),
+        fuel_type = coalesce(${data.fuelType ?? null}, fuel_type),
+        registered_date = coalesce(${data.registeredDate ?? null}, registered_date),
+        engine_number = coalesce(${data.engineNumber ?? null}, engine_number),
+        chassis_number = coalesce(${data.chassisNumber ?? null}, chassis_number),
         capacity = coalesce(${data.capacity ?? null}, capacity)
     WHERE id = ${id}
     RETURNING *

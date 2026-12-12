@@ -21,6 +21,12 @@ export const RegisterVehicle: React.FC = () => {
     id: string;
     registrationNo?: string;
     type?: string;
+    brand?: string;
+    color?: string;
+    fuelType?: string;
+    registeredDate?: string;
+    engineNumber?: string;
+    chassisNumber?: string;
     capacity?: number;
     model?: string;
     company?: { id: string };
@@ -45,11 +51,15 @@ export const RegisterVehicle: React.FC = () => {
 
   const [form, setForm] = useState({
     registrationNo: editVehicle?.registrationNo || '',
-    manufactureYear: savedData?.form?.manufactureYear || '',
-    registerYear: savedData?.form?.registerYear || '',
+    registeredDate: editVehicle?.registeredDate || savedData?.form?.registeredDate || '',
+    engineNumber: editVehicle?.engineNumber || savedData?.form?.engineNumber || '',
+    chassisNumber: editVehicle?.chassisNumber || savedData?.form?.chassisNumber || '',
+    brand: editVehicle?.brand || savedData?.form?.brand || '',
+    model: editVehicle?.model || '',
+    color: editVehicle?.color || savedData?.form?.color || '',
+    fuelType: editVehicle?.fuelType || savedData?.form?.fuelType || '',
     type: editVehicle?.type || 'Sedan',
     seatingCapacity: editVehicle?.capacity ? String(editVehicle.capacity) : '4',
-    model: editVehicle?.model || '',
     driverName: savedData?.form?.driverName || editVehicle?.driver?.name || '',
     driverPhone: savedData?.form?.driverPhone || editVehicle?.driver?.phone || '',
     companyId: editVehicle?.company?.id || editVehicle?.companyId || '',
@@ -140,8 +150,12 @@ export const RegisterVehicle: React.FC = () => {
         `vehicle_docs_${form.registrationNo.trim().toUpperCase()}`,
         JSON.stringify({
           form: {
-            manufactureYear: form.manufactureYear,
-            registerYear: form.registerYear,
+            registeredDate: form.registeredDate,
+            engineNumber: form.engineNumber,
+            chassisNumber: form.chassisNumber,
+            brand: form.brand,
+            color: form.color,
+            fuelType: form.fuelType,
             driverName: form.driverName,
             driverPhone: form.driverPhone,
           },
@@ -154,7 +168,13 @@ export const RegisterVehicle: React.FC = () => {
     saveMutation.mutate({
       registrationNo: form.registrationNo.trim().toUpperCase(),
       type: form.type,
-      model: form.model || `${form.type} (${form.manufactureYear || '2024'})`,
+      brand: form.brand.trim(),
+      model: form.model.trim() || `${form.type}`,
+      color: form.color.trim(),
+      fuelType: form.fuelType,
+      registeredDate: form.registeredDate,
+      engineNumber: form.engineNumber.trim().toUpperCase(),
+      chassisNumber: form.chassisNumber.trim().toUpperCase(),
       capacity: parseInt(form.seatingCapacity, 10) || 4,
       companyId: form.companyId || companies[0]?.id || undefined,
     });
@@ -197,24 +217,78 @@ export const RegisterVehicle: React.FC = () => {
               />
             </div>
             <div>
-              <label className="label">Manufacture Year</label>
+              <label className="label">Registered Date</label>
               <input
-                type="number"
-                placeholder="e.g. 2023"
-                value={form.manufactureYear}
-                onChange={(e) => setForm({ ...form, manufactureYear: e.target.value })}
+                type="date"
+                value={form.registeredDate}
+                onChange={(e) => setForm({ ...form, registeredDate: e.target.value })}
                 className="input-field"
               />
             </div>
             <div>
-              <label className="label">Register Year</label>
+              <label className="label">Engine Number</label>
               <input
-                type="number"
-                placeholder="e.g. 2024"
-                value={form.registerYear}
-                onChange={(e) => setForm({ ...form, registerYear: e.target.value })}
+                type="text"
+                placeholder="Enter engine number"
+                value={form.engineNumber}
+                onChange={(e) => setForm({ ...form, engineNumber: e.target.value })}
                 className="input-field"
               />
+            </div>
+            <div>
+              <label className="label">Chassis Number</label>
+              <input
+                type="text"
+                placeholder="Enter chassis number"
+                value={form.chassisNumber}
+                onChange={(e) => setForm({ ...form, chassisNumber: e.target.value })}
+                className="input-field"
+              />
+            </div>
+            <div>
+              <label className="label">Brand</label>
+              <input
+                type="text"
+                placeholder="e.g. Toyota, Maruti Suzuki"
+                value={form.brand}
+                onChange={(e) => setForm({ ...form, brand: e.target.value })}
+                className="input-field"
+              />
+            </div>
+            <div>
+              <label className="label">Model</label>
+              <input
+                type="text"
+                placeholder="e.g. Etios, Dzire, Ertiga"
+                value={form.model}
+                onChange={(e) => setForm({ ...form, model: e.target.value })}
+                className="input-field"
+              />
+            </div>
+            <div>
+              <label className="label">Vehicle Color</label>
+              <input
+                type="text"
+                placeholder="e.g. White, Silver"
+                value={form.color}
+                onChange={(e) => setForm({ ...form, color: e.target.value })}
+                className="input-field"
+              />
+            </div>
+            <div>
+              <label className="label">Fuel Type</label>
+              <select
+                value={form.fuelType}
+                onChange={(e) => setForm({ ...form, fuelType: e.target.value })}
+                className="input-field"
+              >
+                <option value="">Select</option>
+                <option value="Petrol">Petrol</option>
+                <option value="Diesel">Diesel</option>
+                <option value="CNG">CNG</option>
+                <option value="Electric (EV)">Electric (EV)</option>
+                <option value="CNG/Petrol">CNG/Petrol</option>
+              </select>
             </div>
             <div>
               <label className="label">Vehicle Type</label>
@@ -224,10 +298,10 @@ export const RegisterVehicle: React.FC = () => {
                 className="input-field"
               >
                 <option value="Sedan">Sedan</option>
+                <option value="Prime Sedan">Prime Sedan</option>
                 <option value="SUV">SUV</option>
-                <option value="Hatchback">Hatchback</option>
-                <option value="Tempo Traveller">Tempo Traveller</option>
-                <option value="Bus">Bus</option>
+                <option value="Prime SUV">Prime SUV</option>
+                <option value="Premier">Premier</option>
               </select>
             </div>
             <div>
@@ -237,16 +311,6 @@ export const RegisterVehicle: React.FC = () => {
                 min={1}
                 value={form.seatingCapacity}
                 onChange={(e) => setForm({ ...form, seatingCapacity: e.target.value })}
-                className="input-field"
-              />
-            </div>
-            <div>
-              <label className="label">Make & Model</label>
-              <input
-                type="text"
-                placeholder="e.g. Toyota Etios"
-                value={form.model}
-                onChange={(e) => setForm({ ...form, model: e.target.value })}
                 className="input-field"
               />
             </div>

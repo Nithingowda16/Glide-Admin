@@ -68,7 +68,13 @@ export interface Vehicle {
   companyName?: string;
   registrationNo: string;
   type: string;
+  brand?: string;
   model: string;
+  color?: string;
+  fuelType?: string;
+  registeredDate?: string;
+  engineNumber?: string;
+  chassisNumber?: string;
   capacity: number;
   isActive: boolean;
   createdAt: string;
