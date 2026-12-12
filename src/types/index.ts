@@ -75,6 +75,7 @@ export interface Vehicle {
   registeredDate?: string;
   engineNumber?: string;
   chassisNumber?: string;
+  documents?: Record<string, { fileName: string; fileUrl: string; expiry: string }>;
   capacity: number;
   isActive: boolean;
   createdAt: string;

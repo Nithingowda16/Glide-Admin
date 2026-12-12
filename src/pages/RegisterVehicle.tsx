@@ -27,6 +27,7 @@ export const RegisterVehicle: React.FC = () => {
     registeredDate?: string;
     engineNumber?: string;
     chassisNumber?: string;
+    documents?: Record<string, DocState>;
     capacity?: number;
     model?: string;
     company?: { id: string };
@@ -35,39 +36,25 @@ export const RegisterVehicle: React.FC = () => {
   } } | null)?.vehicle;
   const isEdit = Boolean(editVehicle?.id);
 
-  const storageKey = editVehicle?.registrationNo
-    ? `vehicle_docs_${editVehicle.registrationNo.toUpperCase()}`
-    : '';
-
-  const savedData = React.useMemo(() => {
-    if (!storageKey) return null;
-    try {
-      const raw = localStorage.getItem(storageKey);
-      return raw ? JSON.parse(raw) : null;
-    } catch {
-      return null;
-    }
-  }, [storageKey]);
-
   const [form, setForm] = useState({
     registrationNo: editVehicle?.registrationNo || '',
-    registeredDate: editVehicle?.registeredDate || savedData?.form?.registeredDate || '',
-    engineNumber: editVehicle?.engineNumber || savedData?.form?.engineNumber || '',
-    chassisNumber: editVehicle?.chassisNumber || savedData?.form?.chassisNumber || '',
-    brand: editVehicle?.brand || savedData?.form?.brand || '',
+    registeredDate: editVehicle?.registeredDate || '',
+    engineNumber: editVehicle?.engineNumber || '',
+    chassisNumber: editVehicle?.chassisNumber || '',
+    brand: editVehicle?.brand || '',
     model: editVehicle?.model || '',
-    color: editVehicle?.color || savedData?.form?.color || '',
-    fuelType: editVehicle?.fuelType || savedData?.form?.fuelType || '',
+    color: editVehicle?.color || '',
+    fuelType: editVehicle?.fuelType || '',
     type: editVehicle?.type || 'Sedan',
     seatingCapacity: editVehicle?.capacity ? String(editVehicle.capacity) : '4',
-    driverName: savedData?.form?.driverName || editVehicle?.driver?.name || '',
-    driverPhone: savedData?.form?.driverPhone || editVehicle?.driver?.phone || '',
+    driverName: editVehicle?.driver?.name || '',
+    driverPhone: editVehicle?.driver?.phone || '',
     companyId: editVehicle?.company?.id || editVehicle?.companyId || '',
     taxInput: '',
   });
 
   const [docs, setDocs] = useState<Record<string, DocState>>(
-    savedData?.docs || {
+    editVehicle?.documents || {
       RC: { fileName: '', fileUrl: '', expiry: '' },
       Insurance: { fileName: '', fileUrl: '', expiry: '' },
       Permit: { fileName: '', fileUrl: '', expiry: '' },
@@ -145,26 +132,6 @@ export const RegisterVehicle: React.FC = () => {
         );
       });
     }
-    try {
-      localStorage.setItem(
-        `vehicle_docs_${form.registrationNo.trim().toUpperCase()}`,
-        JSON.stringify({
-          form: {
-            registeredDate: form.registeredDate,
-            engineNumber: form.engineNumber,
-            chassisNumber: form.chassisNumber,
-            brand: form.brand,
-            color: form.color,
-            fuelType: form.fuelType,
-            driverName: form.driverName,
-            driverPhone: form.driverPhone,
-          },
-          docs,
-        })
-      );
-    } catch {
-      toast.error('Document size too large to store locally');
-    }
     saveMutation.mutate({
       registrationNo: form.registrationNo.trim().toUpperCase(),
       type: form.type,
@@ -175,6 +142,7 @@ export const RegisterVehicle: React.FC = () => {
       registeredDate: form.registeredDate,
       engineNumber: form.engineNumber.trim().toUpperCase(),
       chassisNumber: form.chassisNumber.trim().toUpperCase(),
+      documents: docs,
       capacity: parseInt(form.seatingCapacity, 10) || 4,
       companyId: form.companyId || companies[0]?.id || undefined,
     });

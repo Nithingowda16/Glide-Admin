@@ -858,6 +858,7 @@ async function ensureVehicleDetailColumns() {
     await sql`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS brand TEXT`;
     await sql`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS color TEXT`;
     await sql`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS fuel_type TEXT`;
+    await sql`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS documents_json JSONB`;
     vehicleDetailColumnsEnsured = true;
   } catch (err) {
     console.warn('Could not ensure vehicle detail columns:', err);
@@ -888,6 +889,7 @@ export async function getVehiclesFromNeon(): Promise<any> {
       registeredDate: v.registered_date || '',
       engineNumber: v.engine_number || '',
       chassisNumber: v.chassis_number || '',
+      documents: v.documents_json || undefined,
       capacity: v.capacity || 4,
       isActive: v.is_active,
       createdAt: v.created_at,
@@ -906,16 +908,18 @@ export async function getVehicleFromNeon(id: string) {
 
 export async function createVehicleInNeon(data: Record<string, any>) {
   await ensureVehicleDetailColumns();
+  const docsJson = data.documents ? JSON.stringify(data.documents) : null;
   const rows = await sql`
     INSERT INTO vehicles (
       company_id, registration_no, type, brand, model, color, fuel_type,
-      registered_date, engine_number, chassis_number, capacity, is_active
+      registered_date, engine_number, chassis_number, documents_json, capacity, is_active
     )
     VALUES (
       ${data.companyId}, ${data.registrationNo}, ${data.type || 'Sedan'},
       ${data.brand || ''}, ${data.model || ''}, ${data.color || ''},
       ${data.fuelType || ''}, ${data.registeredDate || ''},
       ${data.engineNumber || ''}, ${data.chassisNumber || ''},
+      ${docsJson}::jsonb,
       ${data.capacity || 4}, true
     )
     RETURNING *
@@ -925,6 +929,7 @@ export async function createVehicleInNeon(data: Record<string, any>) {
 
 export async function updateVehicleInNeon(id: string, data: Record<string, any>) {
   await ensureVehicleDetailColumns();
+  const docsJson = data.documents ? JSON.stringify(data.documents) : null;
   const rows = await sql`
     UPDATE vehicles
     SET registration_no = coalesce(${data.registrationNo ?? null}, registration_no),
@@ -936,6 +941,7 @@ export async function updateVehicleInNeon(id: string, data: Record<string, any>)
         registered_date = coalesce(${data.registeredDate ?? null}, registered_date),
         engine_number = coalesce(${data.engineNumber ?? null}, engine_number),
         chassis_number = coalesce(${data.chassisNumber ?? null}, chassis_number),
+        documents_json = coalesce(${docsJson}::jsonb, documents_json),
         capacity = coalesce(${data.capacity ?? null}, capacity)
     WHERE id = ${id}
     RETURNING *
