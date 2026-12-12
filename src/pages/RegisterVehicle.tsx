@@ -181,7 +181,7 @@ export const RegisterVehicle: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 max-w-5xl">
+    <div className="space-y-6 w-full">
       <div className="flex items-center gap-3">
         <button
           type="button"
@@ -201,9 +201,9 @@ export const RegisterVehicle: React.FC = () => {
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Section 1: Vehicle & Driver Information */}
+        {/* Section 1: Vehicle Information */}
         <div className="bg-white rounded-2xl border border-slate-200/80 p-6 space-y-4">
-          <h2 className="text-base font-bold text-slate-900">Vehicle & Driver Details</h2>
+          <h2 className="text-base font-bold text-slate-900">Vehicle Details</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
               <label className="label">Registered Vehicle Number *</label>
