@@ -1,4 +1,4 @@
-import { neon } from '@neondatabase/serverless';
+﻿import { neon } from '@neondatabase/serverless';
 import bcrypt from 'bcryptjs';
 import type { AdminRole, AdminStaffUser } from '../types';
 
@@ -47,6 +47,15 @@ export async function loginWithNeon(email: string, password: string) {
   const cleanEmail = email.trim().toLowerCase();
 
   try {
+    await sql`
+      UPDATE admin_users
+      SET email = REPLACE(email, '@atharvatravels.com', '@glider.com'),
+          updated_at = NOW()
+      WHERE lower(email) LIKE '%@atharvatravels.com'
+    `.catch(() => {});
+  } catch (_) {}
+
+  try {
     const rows = await sql`
       SELECT id, name, email, password_hash, admin_role, is_active, created_at
       FROM admin_users
@@ -93,14 +102,14 @@ export async function loginWithNeon(email: string, password: string) {
     console.warn('[Neon Auth] Network query failed, checking fallback:', err?.message || err);
   }
 
-  if (cleanEmail === 'admin@atharvatravels.com' && password === 'password') {
+  if (cleanEmail === 'admin@glider.com' && password === 'password') {
     return wrap({
       accessToken: `glide-admin.super.${Date.now()}`,
       refreshToken: `glide-refresh.super.${Date.now()}`,
       user: {
         id: 'usr_admin_atharva',
         name: 'Atharva Admin',
-        email: 'admin@atharvatravels.com',
+        email: 'admin@glider.com',
         role: 'SUPER_ADMIN' as AdminRole,
         isActive: true,
         createdAt: new Date().toISOString(),
@@ -108,14 +117,14 @@ export async function loginWithNeon(email: string, password: string) {
     });
   }
 
-  if (cleanEmail === 'operations.admin@atharvatravels.com' && password === 'password') {
+  if (cleanEmail === 'operations.admin@glider.com' && password === 'password') {
     return wrap({
       accessToken: `glide-admin.ops.${Date.now()}`,
       refreshToken: `glide-refresh.ops.${Date.now()}`,
       user: {
         id: 'usr_ops_atharva',
         name: 'Operations Admin',
-        email: 'operations.admin@atharvatravels.com',
+        email: 'operations.admin@glider.com',
         role: 'OPERATIONS' as AdminRole,
         isActive: true,
         createdAt: new Date().toISOString(),
@@ -123,14 +132,14 @@ export async function loginWithNeon(email: string, password: string) {
     });
   }
 
-  if (cleanEmail === 'finance.admin@atharvatravels.com' && password === 'password') {
+  if (cleanEmail === 'finance.admin@glider.com' && password === 'password') {
     return wrap({
       accessToken: `glide-admin.fin.${Date.now()}`,
       refreshToken: `glide-refresh.fin.${Date.now()}`,
       user: {
         id: 'usr_fin_atharva',
         name: 'Finance Admin',
-        email: 'finance.admin@atharvatravels.com',
+        email: 'finance.admin@glider.com',
         role: 'FINANCE' as AdminRole,
         isActive: true,
         createdAt: new Date().toISOString(),
@@ -138,14 +147,14 @@ export async function loginWithNeon(email: string, password: string) {
     });
   }
 
-  if (cleanEmail === 'vendor.admin@atharvatravels.com' && password === 'password') {
+  if (cleanEmail === 'vendor.admin@glider.com' && password === 'password') {
     return wrap({
       accessToken: `glide-admin.vendor.${Date.now()}`,
       refreshToken: `glide-refresh.vendor.${Date.now()}`,
       user: {
         id: 'usr_vendor_atharva',
         name: 'Vendor Admin',
-        email: 'vendor.admin@atharvatravels.com',
+        email: 'vendor.admin@glider.com',
         role: 'VENDOR' as AdminRole,
         isActive: true,
         createdAt: new Date().toISOString(),
@@ -153,14 +162,14 @@ export async function loginWithNeon(email: string, password: string) {
     });
   }
 
-  if (cleanEmail === 'induction.admin@atharvatravels.com' && password === 'password') {
+  if (cleanEmail === 'induction.admin@glider.com' && password === 'password') {
     return wrap({
       accessToken: `glide-admin.induction.${Date.now()}`,
       refreshToken: `glide-refresh.induction.${Date.now()}`,
       user: {
         id: 'usr_induction_atharva',
         name: 'Driver & Vehicle Admin',
-        email: 'induction.admin@atharvatravels.com',
+        email: 'induction.admin@glider.com',
         role: 'DRIVER_VEHICLE' as AdminRole,
         isActive: true,
         createdAt: new Date().toISOString(),
@@ -168,14 +177,14 @@ export async function loginWithNeon(email: string, password: string) {
     });
   }
 
-  if (cleanEmail === 'support.admin@atharvatravels.com' && password === 'password') {
+  if (cleanEmail === 'support.admin@glider.com' && password === 'password') {
     return wrap({
       accessToken: `glide-admin.support.${Date.now()}`,
       refreshToken: `glide-refresh.support.${Date.now()}`,
       user: {
         id: 'usr_support_atharva',
         name: 'Help Desk & Support Admin',
-        email: 'support.admin@atharvatravels.com',
+        email: 'support.admin@glider.com',
         role: 'SUPPORT' as AdminRole,
         isActive: true,
         createdAt: new Date().toISOString(),
@@ -186,7 +195,19 @@ export async function loginWithNeon(email: string, password: string) {
   throw { response: { data: { message: 'Invalid email or password' } } };
 }
 
+let adminEmailsMigrated = false;
 export async function getAdminStaffFromNeon(): Promise<AdminStaffUser[]> {
+  if (!adminEmailsMigrated) {
+    try {
+      await sql`
+        UPDATE admin_users
+        SET email = REPLACE(email, '@atharvatravels.com', '@glider.com'),
+            updated_at = NOW()
+        WHERE lower(email) LIKE '%@atharvatravels.com'
+      `;
+      adminEmailsMigrated = true;
+    } catch (_) {}
+  }
   const rows = await sql`
     SELECT id, name, email, admin_role, is_active, created_at
     FROM admin_users
@@ -270,9 +291,9 @@ function parseTripFees(r: any) {
   const driverPayable = parseFloat(r.driver_payable || 0);
   const notes = String(r.notes || '');
 
-  const platMatch = notes.match(/\[Platform Fee:\s*\+?₹?([\d.]+)\]/i);
-  const convMatch = notes.match(/\[Convenience Fee[^:]*:\s*\+?₹?([\d.]+)\]/i);
-  const baseMatch = notes.match(/\[Agreed Base Fare:\s*₹?([\d.]+)\]/i);
+  const platMatch = notes.match(/\[Platform Fee:\s*\+?â‚¹?([\d.]+)\]/i);
+  const convMatch = notes.match(/\[Convenience Fee[^:]*:\s*\+?â‚¹?([\d.]+)\]/i);
+  const baseMatch = notes.match(/\[Agreed Base Fare:\s*â‚¹?([\d.]+)\]/i);
 
   const driverBasePrice = driverPayable > 0 ? driverPayable : (baseMatch ? parseFloat(baseMatch[1]) : tripAmount);
   let platformFee = platMatch ? parseFloat(platMatch[1]) : 0;
@@ -2079,7 +2100,7 @@ export async function syncDocumentAlertNotificationsInNeon() {
       if (status === 'EXPIRED') {
         await upsertAlert(
           `doc-alert-drv-${d.id}-${slug}`,
-          `${docName} Expired — ${d.name || 'Driver'}`,
+          `${docName} Expired â€” ${d.name || 'Driver'}`,
           `Driver ${label}: ${docName} expired ${Math.abs(diff || 0)} day(s) ago (Expiry: ${docs[docName]?.expiry}).`,
           'ERROR',
           `Driver: ${d.name || 'Driver'}`
@@ -2087,7 +2108,7 @@ export async function syncDocumentAlertNotificationsInNeon() {
       } else if (status === 'EXPIRING_SOON') {
         await upsertAlert(
           `doc-alert-drv-${d.id}-${slug}`,
-          `${docName} Expiring Soon — ${d.name || 'Driver'}`,
+          `${docName} Expiring Soon â€” ${d.name || 'Driver'}`,
           `Driver ${label}: ${docName} expires in ${diff} day(s) (Expiry: ${docs[docName]?.expiry}).`,
           'ALERT',
           `Driver: ${d.name || 'Driver'}`
@@ -2095,7 +2116,7 @@ export async function syncDocumentAlertNotificationsInNeon() {
       } else if (status === 'MISSING') {
         await upsertAlert(
           `doc-alert-drv-${d.id}-${slug}`,
-          `${docName} Missing — ${d.name || 'Driver'}`,
+          `${docName} Missing â€” ${d.name || 'Driver'}`,
           `Driver ${label}: ${docName} has not been uploaded yet.`,
           'INFO',
           `Driver: ${d.name || 'Driver'}`
@@ -2113,7 +2134,7 @@ export async function syncDocumentAlertNotificationsInNeon() {
       if (status === 'EXPIRED') {
         await upsertAlert(
           `doc-alert-veh-${v.id}-${slug}`,
-          `${docName} Expired — ${v.registration_no || 'Vehicle'}`,
+          `${docName} Expired â€” ${v.registration_no || 'Vehicle'}`,
           `Vehicle ${label}: ${docName} expired ${Math.abs(diff || 0)} day(s) ago (Expiry: ${docs[docName]?.expiry}).`,
           'ERROR',
           `Vehicle: ${v.registration_no || 'Vehicle'}`
@@ -2121,7 +2142,7 @@ export async function syncDocumentAlertNotificationsInNeon() {
       } else if (status === 'EXPIRING_SOON') {
         await upsertAlert(
           `doc-alert-veh-${v.id}-${slug}`,
-          `${docName} Expiring Soon — ${v.registration_no || 'Vehicle'}`,
+          `${docName} Expiring Soon â€” ${v.registration_no || 'Vehicle'}`,
           `Vehicle ${label}: ${docName} expires in ${diff} day(s) (Expiry: ${docs[docName]?.expiry}).`,
           'ALERT',
           `Vehicle: ${v.registration_no || 'Vehicle'}`
@@ -2129,7 +2150,7 @@ export async function syncDocumentAlertNotificationsInNeon() {
       } else if (status === 'MISSING') {
         await upsertAlert(
           `doc-alert-veh-${v.id}-${slug}`,
-          `${docName} Missing — ${v.registration_no || 'Vehicle'}`,
+          `${docName} Missing â€” ${v.registration_no || 'Vehicle'}`,
           `Vehicle ${label}: ${docName} has not been uploaded yet.`,
           'INFO',
           `Vehicle: ${v.registration_no || 'Vehicle'}`

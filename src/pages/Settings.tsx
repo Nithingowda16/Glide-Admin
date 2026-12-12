@@ -23,7 +23,7 @@ export const Settings: React.FC = () => {
     minWalletThreshold: '5000',
     cancellationPenalty: '150',
     platformName: 'Glide B2B Transport',
-    supportEmail: 'ops@atharvatravels.com',
+    supportEmail: 'ops@glider.com',
   });
 
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);

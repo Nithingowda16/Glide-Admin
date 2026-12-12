@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { Lock, Mail, AlertCircle, ArrowRight, ShieldCheck, X } from 'lucide-react';
@@ -82,7 +82,7 @@ export const Login: React.FC = () => {
                   type="email"
                   autoComplete="email"
                   required
-                  placeholder="admin@atharvatravels.com"
+                  placeholder="admin@glider.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="input-field pl-10"
@@ -105,7 +105,7 @@ export const Login: React.FC = () => {
                   type="password"
                   autoComplete="current-password"
                   required
-                  placeholder="••••••••"
+                  placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="input-field pl-10"
@@ -170,10 +170,10 @@ export const Login: React.FC = () => {
               <p className="font-semibold text-slate-900">Contact Administrator</p>
               <p className="text-slate-500">Please reach out to the platform owner at:</p>
               <a
-                href="mailto:admin@atharvatravels.com"
+                href="mailto:admin@glider.com"
                 className="text-blue-600 font-bold hover:underline block pt-0.5"
               >
-                admin@atharvatravels.com
+                admin@glider.com
               </a>
             </div>
             <button

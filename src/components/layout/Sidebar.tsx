@@ -210,7 +210,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, onToggle }) => {
             </div>
             <div className="flex-1 min-w-0">
               <h4 className="text-sm font-bold text-slate-900">{name || 'Administrator'}</h4>
-              <p className="text-xs text-slate-500 truncate">{user?.email || 'admin@atharvatravels.com'}</p>
+              <p className="text-xs text-slate-500 truncate">{user?.email || 'admin@glider.com'}</p>
               <span className="inline-flex items-center gap-1 mt-1 text-[10px] font-bold text-blue-700 bg-blue-100/70 px-2 py-0.5 rounded-full border border-blue-200">
                 <ShieldCheck size={11} />
                 {roleInfo.label}
@@ -247,7 +247,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, onToggle }) => {
                 type="email"
                 disabled
                 className="input-field mt-1 bg-slate-100 text-slate-500 cursor-not-allowed"
-                value={user?.email || 'admin@atharvatravels.com'}
+                value={user?.email || 'admin@glider.com'}
               />
             </div>
           </div>
