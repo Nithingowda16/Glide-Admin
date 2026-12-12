@@ -11,9 +11,13 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { formatCurrency, formatDate } from '../lib/utils';
 import { Driver } from '../types';
 import { Plus, Users, Phone, Award, Car, Check, Ban, Eye, Edit, Trash2, FileText, ShieldCheck } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
+import { canAccessRoute } from '../lib/roles';
 import toast from 'react-hot-toast';
 
 export const Drivers: React.FC = () => {
+  const { user } = useAuth();
+  const canRegisterDriver = canAccessRoute(user?.role, '/drivers/register');
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
@@ -199,13 +203,15 @@ export const Drivers: React.FC = () => {
           >
             <Eye size={16} />
           </button>
-          <button
-            onClick={() => navigate('/drivers/register', { state: { driver } })}
-            className="p-1.5 rounded hover:bg-slate-100 text-slate-500 hover:text-amber-600"
-            title="Edit Driver"
-          >
-            <Edit size={16} />
-          </button>
+          {canRegisterDriver && (
+            <button
+              onClick={() => navigate('/drivers/register', { state: { driver } })}
+              className="p-1.5 rounded hover:bg-slate-100 text-slate-500 hover:text-amber-600"
+              title="Edit Driver"
+            >
+              <Edit size={16} />
+            </button>
+          )}
           <button
             onClick={() => setToggleTarget(driver)}
             className={`p-1.5 rounded hover:bg-slate-100 ${
@@ -247,13 +253,15 @@ export const Drivers: React.FC = () => {
             <FileText size={16} />
             Driver Logs
           </button>
-          <button
-            onClick={() => navigate('/drivers/register')}
-            className="btn-primary"
-          >
-            <Plus size={16} />
-            Add Driver
-          </button>
+          {canRegisterDriver && (
+            <button
+              onClick={() => navigate('/drivers/register')}
+              className="btn-primary"
+            >
+              <Plus size={16} />
+              Add Driver
+            </button>
+          )}
         </div>
       </div>
 

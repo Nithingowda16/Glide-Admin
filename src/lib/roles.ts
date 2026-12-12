@@ -74,7 +74,6 @@ export const ROLE_CONFIG: Record<AdminRole, RoleDefinition> = {
       '/support',
       '/customers',
       '/vehicles',
-      '/vehicles/register', '/drivers/register',
       '/notifications',
     ],
     canWrite: true,
@@ -155,7 +154,9 @@ export const ROLE_CONFIG: Record<AdminRole, RoleDefinition> = {
     allowedRoutes: [
       '/',
       '/vehicles',
+      '/vehicles/register',
       '/drivers',
+      '/drivers/register',
       '/driver-induction',
       '/vehicle-induction',
       '/reports',

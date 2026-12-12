@@ -92,8 +92,8 @@ export const App: React.FC = () => {
             <Route path="vehicles" element={<RoleRoute path="/vehicles"><Vehicles /></RoleRoute>} />
             <Route path="vehicles/register" element={<RoleRoute path="/vehicles/register"><RegisterVehicle /></RoleRoute>} />
             <Route path="drivers/register" element={<RoleRoute path="/drivers/register"><RegisterDriver /></RoleRoute>} />
-            <Route path="driver-induction" element={<RoleRoute path="/driver-induction"><Drivers /></RoleRoute>} />
-            <Route path="vehicle-induction" element={<RoleRoute path="/vehicle-induction"><Vehicles /></RoleRoute>} />
+            <Route path="driver-induction" element={<RoleRoute path="/driver-induction"><RegisterDriver /></RoleRoute>} />
+            <Route path="vehicle-induction" element={<RoleRoute path="/vehicle-induction"><RegisterVehicle /></RoleRoute>} />
             <Route path="payments" element={<RoleRoute path="/payments"><Payments /></RoleRoute>} />
             <Route path="refunds" element={<RoleRoute path="/refunds"><Refunds /></RoleRoute>} />
             <Route path="commission" element={<RoleRoute path="/commission"><CommissionPage /></RoleRoute>} />

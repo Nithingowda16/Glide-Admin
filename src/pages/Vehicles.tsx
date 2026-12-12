@@ -9,9 +9,13 @@ import { Modal } from '../components/ui/Modal';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { Vehicle } from '../types';
 import { Plus, Car, UserCheck, Edit, Check, Ban, Trash2 } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
+import { canAccessRoute } from '../lib/roles';
 import toast from 'react-hot-toast';
 
 export const Vehicles: React.FC = () => {
+  const { user } = useAuth();
+  const canRegisterVehicle = canAccessRoute(user?.role, '/vehicles/register');
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
@@ -192,13 +196,15 @@ export const Vehicles: React.FC = () => {
           >
             <UserCheck size={16} />
           </button>
-          <button
-            onClick={() => navigate('/vehicles/register', { state: { vehicle: v } })}
-            className="p-1.5 rounded hover:bg-slate-100 text-slate-500 hover:text-amber-600"
-            title="Edit Vehicle"
-          >
-            <Edit size={16} />
-          </button>
+          {canRegisterVehicle && (
+            <button
+              onClick={() => navigate('/vehicles/register', { state: { vehicle: v } })}
+              className="p-1.5 rounded hover:bg-slate-100 text-slate-500 hover:text-amber-600"
+              title="Edit Vehicle"
+            >
+              <Edit size={16} />
+            </button>
+          )}
           <button
             onClick={() => setToggleTarget(v)}
             className={`p-1.5 rounded hover:bg-slate-100 ${
@@ -229,13 +235,15 @@ export const Vehicles: React.FC = () => {
             Registered fleet inventory, seating capacities, and driver allocations
           </p>
         </div>
-        <button
-          onClick={() => navigate('/vehicles/register')}
-          className="btn-primary"
-        >
-          <Plus size={16} />
-          Register Vehicle
-        </button>
+        {canRegisterVehicle && (
+          <button
+            onClick={() => navigate('/vehicles/register')}
+            className="btn-primary"
+          >
+            <Plus size={16} />
+            Register Vehicle
+          </button>
+        )}
       </div>
 
       <div className="flex items-center gap-3">
