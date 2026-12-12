@@ -93,7 +93,10 @@ export const Notifications: React.FC = () => {
   useEffect(() => {
     adminApi
       .syncDocumentAlertNotifications()
-      .then(() => queryClient.invalidateQueries({ queryKey: ['adminNotifications'] }))
+      .then(() => {
+        queryClient.invalidateQueries({ queryKey: ['adminNotifications'] });
+        queryClient.invalidateQueries({ queryKey: ['notifications', 'unread'] });
+      })
       .catch(() => {});
   }, [queryClient]);
 
@@ -107,6 +110,7 @@ export const Notifications: React.FC = () => {
     onSuccess: () => {
       toast.success('Notification sent successfully');
       queryClient.invalidateQueries({ queryKey: ['adminNotifications'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications', 'unread'] });
       setIsCreateOpen(false);
       setNotifForm({
         title: '',
@@ -125,6 +129,7 @@ export const Notifications: React.FC = () => {
     mutationFn: (id: string) => adminApi.markNotificationRead(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['adminNotifications'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications', 'unread'] });
     },
   });
 
@@ -133,6 +138,7 @@ export const Notifications: React.FC = () => {
     onSuccess: () => {
       toast.success('All notifications marked as read');
       queryClient.invalidateQueries({ queryKey: ['adminNotifications'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications', 'unread'] });
     },
   });
 

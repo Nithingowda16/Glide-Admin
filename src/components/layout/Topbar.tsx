@@ -11,7 +11,9 @@ export const Topbar: React.FC = () => {
   const { data: notifData } = useQuery({
     queryKey: ['notifications', 'unread'],
     queryFn: () => adminApi.getNotifications({ isRead: false, limit: 5 }),
-    staleTime: 60000,
+    staleTime: 0,
+    refetchInterval: 5000,
+    refetchOnWindowFocus: true,
   });
 
   const unreadCount = notifData?.data?.total || 0;

@@ -1984,24 +1984,27 @@ export async function getNotificationsFromNeon(params?: Record<string, any>): Pr
   try {
     await ensureAdminNotificationsTable();
     const typeFilter = params?.type ? String(params.type).toUpperCase() : '';
+    const onlyUnread = params?.isRead === false || params?.isRead === 'false';
     const rows =
       typeFilter && typeFilter !== 'ALL'
         ? await sql`SELECT * FROM admin_notifications WHERE upper(type) = ${typeFilter} ORDER BY created_at DESC LIMIT 100`
         : await sql`SELECT * FROM admin_notifications ORDER BY created_at DESC LIMIT 100`;
-    return wrapList(
-      rows.map((r: any) => ({
-        id: r.id,
-        title: r.title,
-        message: r.message,
-        type: r.type || 'INFO',
-        senderName: r.sender_name || 'Admin',
-        senderRole: r.sender_role || 'ADMIN',
-        recipientGroup: r.recipient_group || 'ALL',
-        recipientName: r.recipient_name || 'All Admins & Vendors',
-        isRead: Boolean(r.is_read),
-        createdAt: r.created_at,
-      }))
-    );
+    let mapped = rows.map((r: any) => ({
+      id: r.id,
+      title: r.title,
+      message: r.message,
+      type: r.type || 'INFO',
+      senderName: r.sender_name || 'Admin',
+      senderRole: r.sender_role || 'ADMIN',
+      recipientGroup: r.recipient_group || 'ALL',
+      recipientName: r.recipient_name || 'All Admins & Vendors',
+      isRead: Boolean(r.is_read),
+      createdAt: r.created_at,
+    }));
+    if (onlyUnread) {
+      mapped = mapped.filter((n) => !n.isRead);
+    }
+    return wrapList(mapped);
   } catch {
     return wrapList([]);
   }
