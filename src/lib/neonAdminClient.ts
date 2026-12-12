@@ -1,4 +1,4 @@
-﻿import { neon } from '@neondatabase/serverless';
+import { neon } from '@neondatabase/serverless';
 import bcrypt from 'bcryptjs';
 import type { AdminRole, AdminStaffUser } from '../types';
 
@@ -45,6 +45,16 @@ function normalizeTripStatus(status?: string): string {
 
 export async function loginWithNeon(email: string, password: string) {
   const cleanEmail = email.trim().toLowerCase();
+
+  if (cleanEmail.endsWith('@atharvatravels.com')) {
+    throw {
+      response: {
+        data: {
+          message: 'Access revoked for @atharvatravels.com. Please use your @glider.com email.',
+        },
+      },
+    };
+  }
 
   try {
     await sql`
