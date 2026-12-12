@@ -542,10 +542,20 @@ async function ensureCompanyDocColumns() {
     await sql`ALTER TABLE companies ADD COLUMN IF NOT EXISTS msme_cert_url TEXT`;
     await sql`ALTER TABLE companies ADD COLUMN IF NOT EXISTS gst_cert_url TEXT`;
     await sql`ALTER TABLE companies ADD COLUMN IF NOT EXISTS agreement_url TEXT`;
+    await sql`ALTER TABLE companies ADD COLUMN IF NOT EXISTS portal_password_hash TEXT`;
     companyDocColumnsEnsured = true;
   } catch (err) {
     console.warn('Could not ensure company document columns:', err);
   }
+}
+
+async function hashVendorPortalPassword(email: string, password: string): Promise<string> {
+  const input = `${email.trim().toLowerCase()}::${password}`;
+  const data = new TextEncoder().encode(input);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(hashBuffer))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
 }
 
 export async function getCompaniesFromNeon(): Promise<any> {
@@ -594,22 +604,57 @@ export async function getCompanyFromNeon(id: string) {
 
 export async function createCompanyInNeon(data: Record<string, any>) {
   await ensureCompanyDocColumns();
+  const portalHash =
+    data.portalPassword && String(data.portalPassword).trim()
+      ? await hashVendorPortalPassword(String(data.email || ''), String(data.portalPassword).trim())
+      : null;
   const rows = await sql`
     INSERT INTO companies (
       name, code, address, phone, email, is_active,
-      vendor_reg_cert_url, msme_cert_url, gst_cert_url, agreement_url
+      vendor_reg_cert_url, msme_cert_url, gst_cert_url, agreement_url, portal_password_hash
     )
     VALUES (
       ${data.name}, ${data.code}, ${data.address || ''}, ${data.phone || ''}, ${data.email || ''}, true,
-      ${data.vendorRegCertUrl || ''}, ${data.msmeCertUrl || ''}, ${data.gstCertUrl || ''}, ${data.agreementUrl || ''}
+      ${data.vendorRegCertUrl || ''}, ${data.msmeCertUrl || ''}, ${data.gstCertUrl || ''}, ${data.agreementUrl || ''}, ${portalHash}
     )
     RETURNING *
   `;
-  return wrap(rows[0]);
+  const company = rows[0];
+  if (company?.id) {
+    try {
+      const vRows = await sql`SELECT id FROM vendors WHERE company_id = ${company.id} LIMIT 1`;
+      let vendorId = vRows[0]?.id;
+      if (!vendorId) {
+        const insertedVendor = await sql`
+          INSERT INTO vendors (company_id, is_active) VALUES (${company.id}, true) RETURNING id
+        `.catch(() => []);
+        vendorId = insertedVendor[0]?.id;
+      }
+      if (vendorId) {
+        const wRows = await sql`SELECT id FROM wallets WHERE entity_id = ${vendorId} OR entity_id = ${company.id} LIMIT 1`;
+        if (!wRows[0]?.id) {
+          await sql`
+            INSERT INTO wallets (entity_id, entity_type, balance)
+            VALUES (${vendorId}, 'VENDOR', 0)
+          `.catch(() => {});
+        }
+      }
+    } catch (_) {}
+  }
+  return wrap(company);
 }
 
 export async function updateCompanyInNeon(id: string, data: Record<string, any>) {
   await ensureCompanyDocColumns();
+  let emailForHash = String(data.email || '');
+  if (!emailForHash) {
+    const existing = await sql`SELECT email FROM companies WHERE id = ${id} LIMIT 1`;
+    emailForHash = String(existing[0]?.email || '');
+  }
+  const portalHash =
+    data.portalPassword && String(data.portalPassword).trim()
+      ? await hashVendorPortalPassword(emailForHash, String(data.portalPassword).trim())
+      : null;
   const rows = await sql`
     UPDATE companies
     SET name = coalesce(${data.name ?? null}, name),
@@ -621,6 +666,7 @@ export async function updateCompanyInNeon(id: string, data: Record<string, any>)
         msme_cert_url = coalesce(${data.msmeCertUrl ?? null}, msme_cert_url),
         gst_cert_url = coalesce(${data.gstCertUrl ?? null}, gst_cert_url),
         agreement_url = coalesce(${data.agreementUrl ?? null}, agreement_url),
+        portal_password_hash = coalesce(${portalHash}, portal_password_hash),
         updated_at = NOW()
     WHERE id = ${id}
     RETURNING *

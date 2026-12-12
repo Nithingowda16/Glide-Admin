@@ -31,6 +31,7 @@ export const Companies: React.FC = () => {
     email: '',
     phone: '',
     address: '',
+    portalPassword: '',
     vendorRegCertUrl: '',
     msmeCertUrl: '',
     gstCertUrl: '',
@@ -91,6 +92,7 @@ export const Companies: React.FC = () => {
       email: '',
       phone: '',
       address: '',
+      portalPassword: '',
       vendorRegCertUrl: '',
       msmeCertUrl: '',
       gstCertUrl: '',
@@ -106,6 +108,7 @@ export const Companies: React.FC = () => {
       email: comp.email || '',
       phone: comp.phone || '',
       address: comp.address || '',
+      portalPassword: '',
       vendorRegCertUrl: comp.vendorRegCertUrl || '',
       msmeCertUrl: comp.msmeCertUrl || '',
       gstCertUrl: comp.gstCertUrl || '',
@@ -374,6 +377,19 @@ export const Companies: React.FC = () => {
               />
             </div>
           </div>
+          <div>
+            <label className="label">
+              Vendor Portal Login Password {editCompany ? '(leave blank to keep current)' : ''}
+            </label>
+            <input
+              type="password"
+              className="input-field"
+              placeholder={editCompany ? 'Enter new password to reset' : 'Set login password for Vendor Portal'}
+              value={formData.portalPassword}
+              onChange={(e) => setFormData({ ...formData, portalPassword: e.target.value })}
+            />
+          </div>
+
           <div>
             <label className="label">Operational HQ / Address</label>
             <textarea
