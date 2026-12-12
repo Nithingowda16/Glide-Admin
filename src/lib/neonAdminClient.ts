@@ -237,6 +237,30 @@ export async function toggleAdminStaffInNeon(id: string, isActive: boolean) {
   return rows[0];
 }
 
+export async function updateAdminProfileNameInNeon(id: string | undefined, email: string | undefined, name: string) {
+  const cleanName = name.trim();
+  if (!cleanName) return null;
+  if (email) {
+    const rows = await sql`
+      UPDATE admin_users
+      SET name = ${cleanName}, updated_at = NOW()
+      WHERE lower(email) = ${email.trim().toLowerCase()}
+      RETURNING id, name, email, admin_role, is_active
+    `;
+    if (rows[0]) return rows[0];
+  }
+  if (id) {
+    const rows = await sql`
+      UPDATE admin_users
+      SET name = ${cleanName}, updated_at = NOW()
+      WHERE id::text = ${id}
+      RETURNING id, name, email, admin_role, is_active
+    `;
+    if (rows[0]) return rows[0];
+  }
+  return null;
+}
+
 // =========================================================================
 // 2. DASHBOARD (100% LIVE SYNC WITH VENDOR PORTAL)
 // =========================================================================

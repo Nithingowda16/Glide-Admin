@@ -16,7 +16,6 @@ import {
   ChevronRight,
   User as UserIcon,
   Globe,
-  Palette,
   Check,
   ShieldCheck,
   UserCheck,
@@ -26,6 +25,7 @@ import {
 import { cn, getInitials } from '../../lib/utils';
 import { useAuth } from '../../contexts/AuthContext';
 import { canAccessRoute, getRoleConfig } from '../../lib/roles';
+import { updateAdminProfileNameInNeon } from '../../lib/neonAdminClient';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Modal } from '../ui/Modal';
 import toast from 'react-hot-toast';
@@ -60,28 +60,36 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, onToggle }) => {
 
   // Profile & Preferences state
   const [name, setName] = useState(user?.name || 'Atharva Admin');
-  const [phone, setPhone] = useState(user?.phone || '+91 98765 43210');
-  const [language, setLanguage] = useState(localStorage.getItem('admin_language') || 'en-IN');
-  const [theme, setTheme] = useState(localStorage.getItem('admin_theme') || 'light');
-  const [dateFormat, setDateFormat] = useState(localStorage.getItem('admin_date_format') || 'DD/MM/YYYY');
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
 
   const roleInfo = getRoleConfig(user?.role);
   const visibleNavItems = navItems.filter((item) => canAccessRoute(user?.role, item.to));
 
   const handleOpenProfile = () => {
     setName(user?.name || 'Atharva Admin');
-    setPhone(user?.phone || '+91 98765 43210');
+    setIsEditingProfile(false);
     setShowProfileModal(true);
   };
 
-  const handleSaveProfile = (e: React.FormEvent) => {
+  const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    updateUser({ name, phone });
-    localStorage.setItem('admin_language', language);
-    localStorage.setItem('admin_theme', theme);
-    localStorage.setItem('admin_date_format', dateFormat);
-    toast.success('Profile and preferences updated successfully');
-    setShowProfileModal(false);
+    const cleanName = name.trim();
+    if (!cleanName) {
+      toast.error('Please enter your full name');
+      return;
+    }
+    setIsSavingProfile(true);
+    try {
+      await updateAdminProfileNameInNeon(user?.id, user?.email, cleanName);
+      updateUser({ name: cleanName });
+      setIsEditingProfile(false);
+      toast.success('Profile updated and saved to database');
+    } catch {
+      toast.error('Failed to save profile name');
+    } finally {
+      setIsSavingProfile(false);
+    }
   };
 
   const handleConfirmLogout = async () => {
@@ -222,146 +230,72 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, onToggle }) => {
               <input
                 type="text"
                 required
-                className="input-field mt-1"
+                disabled={!isEditingProfile}
+                className={cn(
+                  'input-field mt-1',
+                  !isEditingProfile && 'bg-slate-100 text-slate-500 cursor-not-allowed'
+                )}
                 placeholder="Admin Name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="label">Email Address (Read-only)</label>
-                <input
-                  type="email"
-                  disabled
-                  className="input-field mt-1 bg-slate-100 text-slate-500 cursor-not-allowed"
-                  value={user?.email || 'admin@atharvatravels.com'}
-                />
-              </div>
-              <div>
-                <label className="label">Phone Number</label>
-                <input
-                  type="text"
-                  className="input-field mt-1"
-                  placeholder="+91..."
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                />
-              </div>
+            <div>
+              <label className="label">Email Address (Read-only)</label>
+              <input
+                type="email"
+                disabled
+                className="input-field mt-1 bg-slate-100 text-slate-500 cursor-not-allowed"
+                value={user?.email || 'admin@atharvatravels.com'}
+              />
             </div>
           </div>
 
-          {/* Section: Language & Region */}
+          {/* Section: Language */}
           <div className="space-y-3 pt-1 border-t border-slate-100">
             <h5 className="font-bold text-slate-700 text-xs flex items-center gap-1.5 uppercase tracking-wider">
               <Globe size={14} className="text-blue-600" />
-              Language & Regional Settings
+              Language
             </h5>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="label">Display Language</label>
-                <select
-                  value={language}
-                  onChange={(e) => setLanguage(e.target.value)}
-                  className="input-field mt-1"
-                >
-                  <option value="en-IN">English (India)</option>
-                  <option value="hi-IN">हिंदी (Hindi)</option>
-                  <option value="kn-IN">ಕನ್ನಡ (Kannada)</option>
-                  <option value="ta-IN">தமிழ் (Tamil)</option>
-                  <option value="te-IN">తెలుగు (Telugu)</option>
-                  <option value="mr-IN">मराठी (Marathi)</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="label">Date Format</label>
-                <select
-                  value={dateFormat}
-                  onChange={(e) => setDateFormat(e.target.value)}
-                  className="input-field mt-1"
-                >
-                  <option value="DD/MM/YYYY">DD/MM/YYYY (Indian Standard)</option>
-                  <option value="YYYY-MM-DD">YYYY-MM-DD (ISO)</option>
-                  <option value="MM/DD/YYYY">MM/DD/YYYY (US)</option>
-                </select>
-              </div>
-            </div>
-          </div>
-
-          {/* Section: Theme Appearance */}
-          <div className="space-y-3 pt-1 border-t border-slate-100">
-            <h5 className="font-bold text-slate-700 text-xs flex items-center gap-1.5 uppercase tracking-wider">
-              <Palette size={14} className="text-blue-600" />
-              Portal Appearance & Theme
-            </h5>
-
-            <div className="grid grid-cols-3 gap-2.5">
-              <button
-                type="button"
-                onClick={() => setTheme('light')}
-                className={cn(
-                  'p-3 rounded-xl border text-center transition-all',
-                  theme === 'light'
-                    ? 'border-blue-600 bg-blue-50/50 text-blue-900 font-bold ring-1 ring-blue-600 shadow-xs'
-                    : 'border-slate-200 hover:bg-slate-50 text-slate-700'
-                )}
+            <div>
+              <label className="label">Display Language</label>
+              <select
+                value="en-IN"
+                disabled
+                className="input-field mt-1 bg-slate-100 text-slate-600 cursor-not-allowed"
               >
-                <div className="w-5 h-5 rounded-full bg-white border border-slate-300 mx-auto mb-1 flex items-center justify-center">
-                  {theme === 'light' && <span className="w-2.5 h-2.5 rounded-full bg-blue-600" />}
-                </div>
-                <span className="block text-[11px]">Clean White</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setTheme('dark')}
-                className={cn(
-                  'p-3 rounded-xl border text-center transition-all',
-                  theme === 'dark'
-                    ? 'border-blue-600 bg-blue-50/50 text-blue-900 font-bold ring-1 ring-blue-600 shadow-xs'
-                    : 'border-slate-200 hover:bg-slate-50 text-slate-700'
-                )}
-              >
-                <div className="w-5 h-5 rounded-full bg-slate-900 mx-auto mb-1 flex items-center justify-center">
-                  {theme === 'dark' && <span className="w-2.5 h-2.5 rounded-full bg-blue-400" />}
-                </div>
-                <span className="block text-[11px]">Dark Slate</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setTheme('system')}
-                className={cn(
-                  'p-3 rounded-xl border text-center transition-all',
-                  theme === 'system'
-                    ? 'border-blue-600 bg-blue-50/50 text-blue-900 font-bold ring-1 ring-blue-600 shadow-xs'
-                    : 'border-slate-200 hover:bg-slate-50 text-slate-700'
-                )}
-              >
-                <div className="w-5 h-5 rounded-full bg-gradient-to-r from-white to-slate-800 border border-slate-300 mx-auto mb-1 flex items-center justify-center">
-                  {theme === 'system' && <span className="w-2.5 h-2.5 rounded-full bg-blue-500" />}
-                </div>
-                <span className="block text-[11px]">System Auto</span>
-              </button>
+                <option value="en-IN">English</option>
+              </select>
             </div>
           </div>
 
           <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-200/80">
             <button
               type="button"
-              onClick={() => setShowProfileModal(false)}
-              className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-semibold"
+              onClick={() => setIsEditingProfile(true)}
+              className={cn(
+                'px-4 py-2 rounded-xl font-semibold border transition',
+                isEditingProfile
+                  ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-default'
+                  : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+              )}
+              disabled={isEditingProfile}
             >
-              Cancel
+              Change
             </button>
             <button
               type="submit"
-              className="btn-primary py-2 px-5 rounded-xl font-semibold shadow-xs"
+              disabled={!isEditingProfile || isSavingProfile}
+              className={cn(
+                'py-2 px-5 rounded-xl font-semibold shadow-xs transition',
+                isEditingProfile && !isSavingProfile
+                  ? 'btn-primary'
+                  : 'bg-slate-300 text-slate-500 cursor-not-allowed'
+              )}
             >
-              Save Preferences
+              {isSavingProfile ? 'Saving...' : 'Save'}
             </button>
           </div>
         </form>

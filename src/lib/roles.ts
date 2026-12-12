@@ -149,7 +149,7 @@ export const ROLE_CONFIG: Record<AdminRole, RoleDefinition> = {
   DRIVER_VEHICLE: {
     key: 'DRIVER_VEHICLE',
     label: 'Driver & Vehicle Management',
-    badgeColor: 'bg-sky-500/20 text-sky-300 border-sky-500/30',
+    badgeColor: 'bg-sky-100 text-sky-900 border-sky-300',
     description: 'Driver onboarding, vehicle fleet assignments, induction, and reports.',
     allowedRoutes: [
       '/',
