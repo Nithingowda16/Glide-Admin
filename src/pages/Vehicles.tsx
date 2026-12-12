@@ -21,6 +21,7 @@ export const Vehicles: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
   const [page, setPage] = useState(1);
 
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -72,9 +73,26 @@ export const Vehicles: React.FC = () => {
       }),
   });
 
-  const vehicles: Vehicle[] = data?.data?.data || [];
-  const total = data?.data?.total || 0;
-  const totalPages = data?.data?.totalPages || 1;
+  const allVehicles: Vehicle[] = data?.data?.data || [];
+  const filteredVehicles = allVehicles.filter((v) => {
+    const q = search.trim().toLowerCase();
+    const matchesSearch =
+      !q ||
+      v.registrationNo?.toLowerCase().includes(q) ||
+      v.model?.toLowerCase().includes(q) ||
+      v.brand?.toLowerCase().includes(q) ||
+      v.type?.toLowerCase().includes(q) ||
+      v.driver?.name?.toLowerCase().includes(q);
+    const matchesStatus =
+      statusFilter === 'ALL' ||
+      (statusFilter === 'ACTIVE' && v.isActive) ||
+      (statusFilter === 'INACTIVE' && !v.isActive);
+    return matchesSearch && matchesStatus;
+  });
+  const total = filteredVehicles.length;
+  const pageSize = 10;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const vehicles = filteredVehicles.slice((page - 1) * pageSize, page * pageSize);
 
   const createMutation = useMutation({
     mutationFn: (data: typeof formData) => adminApi.createVehicle(data),
@@ -248,16 +266,28 @@ export const Vehicles: React.FC = () => {
         </div>
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex flex-col sm:flex-row items-center gap-3">
         <SearchBar
           value={search}
           onChange={(val) => {
             setSearch(val);
             setPage(1);
           }}
-          placeholder="Search by license plate or model..."
+          placeholder="Search by license plate, brand, model, or driver..."
           className="w-full sm:w-96"
         />
+        <select
+          className="select-field w-full sm:w-40"
+          value={statusFilter}
+          onChange={(e) => {
+            setStatusFilter(e.target.value);
+            setPage(1);
+          }}
+        >
+          <option value="ALL">All Status</option>
+          <option value="ACTIVE">Active</option>
+          <option value="INACTIVE">Inactive</option>
+        </select>
       </div>
 
       <DataTable

@@ -1826,13 +1826,165 @@ export async function getDriverReportFromNeon(params?: Record<string, any>): Pro
   }
 }
 
-export async function getNotificationsFromNeon(): Promise<any> {
+export async function getVehicleKpisFromNeon() {
   try {
-    const rows = await sql`SELECT * FROM notifications ORDER BY created_at DESC LIMIT 50`;
-    return wrapList(rows);
+    const [activeRes, inactiveRes, liveRes] = await Promise.all([
+      sql`SELECT count(*)::int AS cnt FROM vehicles WHERE coalesce(is_active, true) = true`,
+      sql`SELECT count(*)::int AS cnt FROM vehicles WHERE coalesce(is_active, true) = false`,
+      sql`
+        SELECT count(DISTINCT coalesce(t.vehicle_id::text, dv.vehicle_id::text))::int AS cnt
+        FROM trips t
+        LEFT JOIN driver_vehicles dv ON t.driver_id = dv.driver_id
+        WHERE upper(t.trip_status::text) IN ('ACCEPTED', 'EN_ROUTE', 'ARRIVED', 'STARTED', 'IN_PROGRESS', 'TRIP_STARTED', 'DRIVER_ASSIGNED', 'REACHED_PICKUP', 'DRIVER_EN_ROUTE')
+          AND coalesce(t.vehicle_id::text, dv.vehicle_id::text) IS NOT NULL
+      `,
+    ]);
+    return {
+      activeVehicles: Number(activeRes[0]?.cnt || 0),
+      inactiveVehicles: Number(inactiveRes[0]?.cnt || 0),
+      liveVehicles: Number(liveRes[0]?.cnt || 0),
+    };
+  } catch (err) {
+    console.warn('getVehicleKpisFromNeon error:', err);
+    return { activeVehicles: 0, inactiveVehicles: 0, liveVehicles: 0 };
+  }
+}
+
+async function ensureAdminNotificationsTable() {
+  await sql`
+    CREATE TABLE IF NOT EXISTS admin_notifications (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      message TEXT NOT NULL,
+      type TEXT DEFAULT 'INFO',
+      sender_name TEXT DEFAULT 'Admin',
+      sender_role TEXT DEFAULT 'SUPER_ADMIN',
+      recipient_group TEXT DEFAULT 'ALL',
+      recipient_name TEXT DEFAULT 'All Admins & Vendors',
+      is_read BOOLEAN DEFAULT false,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    )
+  `;
+}
+
+export async function getNotificationsFromNeon(params?: Record<string, any>): Promise<any> {
+  try {
+    await ensureAdminNotificationsTable();
+    const typeFilter = params?.type ? String(params.type).toUpperCase() : '';
+    const rows =
+      typeFilter && typeFilter !== 'ALL'
+        ? await sql`SELECT * FROM admin_notifications WHERE upper(type) = ${typeFilter} ORDER BY created_at DESC LIMIT 100`
+        : await sql`SELECT * FROM admin_notifications ORDER BY created_at DESC LIMIT 100`;
+    return wrapList(
+      rows.map((r: any) => ({
+        id: r.id,
+        title: r.title,
+        message: r.message,
+        type: r.type || 'INFO',
+        senderName: r.sender_name || 'Admin',
+        senderRole: r.sender_role || 'ADMIN',
+        recipientGroup: r.recipient_group || 'ALL',
+        recipientName: r.recipient_name || 'All Admins & Vendors',
+        isRead: Boolean(r.is_read),
+        createdAt: r.created_at,
+      }))
+    );
   } catch {
     return wrapList([]);
   }
+}
+
+export async function createNotificationInNeon(data: Record<string, any>) {
+  await ensureAdminNotificationsTable();
+  const id = `notif-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const rows = await sql`
+    INSERT INTO admin_notifications (
+      id, title, message, type, sender_name, sender_role, recipient_group, recipient_name, is_read, created_at
+    ) VALUES (
+      ${id},
+      ${data.title || 'Announcement'},
+      ${data.message || ''},
+      ${data.type || 'INFO'},
+      ${data.senderName || 'Induction Admin'},
+      ${data.senderRole || 'DRIVER_VEHICLE'},
+      ${data.recipientGroup || 'ALL'},
+      ${data.recipientName || 'All Admins & Vendors'},
+      false,
+      NOW()
+    )
+    RETURNING *
+  `;
+  return wrap(rows[0]);
+}
+
+export async function markNotificationReadInNeon(id: string) {
+  await ensureAdminNotificationsTable();
+  await sql`UPDATE admin_notifications SET is_read = true WHERE id = ${id}`;
+  return wrap({ success: true });
+}
+
+export async function markAllNotificationsReadInNeon() {
+  await ensureAdminNotificationsTable();
+  await sql`UPDATE admin_notifications SET is_read = true`;
+  return wrap({ success: true });
+}
+
+async function ensureAdminChatTable() {
+  await sql`
+    CREATE TABLE IF NOT EXISTS admin_chat_messages (
+      id TEXT PRIMARY KEY,
+      channel TEXT NOT NULL,
+      sender_name TEXT NOT NULL,
+      sender_role TEXT NOT NULL,
+      recipient_name TEXT NOT NULL,
+      message TEXT NOT NULL,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    )
+  `;
+}
+
+export async function getChatMessagesFromNeon(channel: string): Promise<any> {
+  try {
+    await ensureAdminChatTable();
+    const rows = await sql`
+      SELECT * FROM admin_chat_messages
+      WHERE channel = ${channel}
+      ORDER BY created_at ASC
+      LIMIT 200
+    `;
+    return wrapList(
+      rows.map((r: any) => ({
+        id: r.id,
+        channel: r.channel,
+        senderName: r.sender_name,
+        senderRole: r.sender_role,
+        recipientName: r.recipient_name,
+        message: r.message,
+        createdAt: r.created_at,
+      }))
+    );
+  } catch {
+    return wrapList([]);
+  }
+}
+
+export async function sendChatMessageInNeon(data: Record<string, any>) {
+  await ensureAdminChatTable();
+  const id = `msg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const rows = await sql`
+    INSERT INTO admin_chat_messages (id, channel, sender_name, sender_role, recipient_name, message, created_at)
+    VALUES (
+      ${id},
+      ${data.channel},
+      ${data.senderName || 'Induction Admin'},
+      ${data.senderRole || 'DRIVER_VEHICLE'},
+      ${data.recipientName || 'All Admins'},
+      ${data.message},
+      NOW()
+    )
+    RETURNING *
+  `;
+  return wrap(rows[0]);
 }
 
 export async function getAuditLogsFromNeon(): Promise<any> {

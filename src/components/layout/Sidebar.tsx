@@ -21,6 +21,7 @@ import {
   ShieldCheck,
   UserCheck,
   CarFront,
+  Bell,
 } from 'lucide-react';
 import { cn, getInitials } from '../../lib/utils';
 import { useAuth } from '../../contexts/AuthContext';
@@ -45,6 +46,7 @@ const navItems = [
   { label: 'Live Trips', icon: Radio, to: '/livetrips' },
   { label: 'Wallets', icon: Wallet, to: '/wallets' },
   { label: 'Reports', icon: BarChart3, to: '/reports' },
+  { label: 'Notifications', icon: Bell, to: '/notifications' },
   { label: 'Support', icon: Headphones, to: '/support' },
   { label: 'Audit Logs', icon: FileText, to: '/audit' },
   { label: 'Settings', icon: Settings, to: '/settings' },

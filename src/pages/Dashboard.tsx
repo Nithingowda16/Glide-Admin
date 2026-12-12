@@ -44,6 +44,19 @@ export const Dashboard: React.FC = () => {
   const { user } = useAuth();
   const canViewFinance = getRoleConfig(user?.role).canApproveFinance;
   const isInductionAdmin = normalizeRole(user?.role) === 'DRIVER_VEHICLE';
+  const { data: vehicleKpisData, isLoading: isLoadingVehicleKpis } = useQuery({
+    queryKey: ['inductionVehicleKpis'],
+    queryFn: () => adminApi.getVehicleKpis(),
+    enabled: isInductionAdmin,
+    refetchInterval: 5000,
+    refetchIntervalInBackground: true,
+  });
+  const vehicleKpis = vehicleKpisData || {
+    activeVehicles: 0,
+    inactiveVehicles: 0,
+    liveVehicles: 0,
+  };
+
   const { data, isLoading } = useQuery<{ data: DashboardStats }>({
     queryKey: ['adminDashboard'],
     queryFn: () => adminApi.getDashboard(),
@@ -117,23 +130,47 @@ export const Dashboard: React.FC = () => {
       </div>
 
       {/* KPI Cards Row */}
-      <div
-        className={
-          isInductionAdmin
-            ? 'grid grid-cols-1 sm:grid-cols-2 gap-4'
-            : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4'
-        }
-      >
-        <KPICard
-          title="Total Trips"
-          value={formatNumber(stats.totalTrips)}
-          change="Recorded trips"
-          changeType="neutral"
-          icon={<Route size={20} />}
-          accentColor="#0f172a"
-          loading={isLoading}
-        />
-        {!isInductionAdmin && (
+      {isInductionAdmin ? (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <KPICard
+            title="Active Vehicles"
+            value={formatNumber(vehicleKpis.activeVehicles)}
+            change="Online / active fleet"
+            changeType="positive"
+            icon={<CheckCircle size={20} />}
+            accentColor="#10b981"
+            loading={isLoadingVehicleKpis}
+          />
+          <KPICard
+            title="Inactive Vehicles"
+            value={formatNumber(vehicleKpis.inactiveVehicles)}
+            change="Offline / inactive fleet"
+            changeType="neutral"
+            icon={<AlertTriangle size={20} />}
+            accentColor="#ef4444"
+            loading={isLoadingVehicleKpis}
+          />
+          <KPICard
+            title="Live Vehicles"
+            value={formatNumber(vehicleKpis.liveVehicles)}
+            change="Currently on active trips"
+            changeType="positive"
+            icon={<Route size={20} />}
+            accentColor="#3b82f6"
+            loading={isLoadingVehicleKpis}
+          />
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <KPICard
+            title="Total Trips"
+            value={formatNumber(stats.totalTrips)}
+            change="Recorded trips"
+            changeType="neutral"
+            icon={<Route size={20} />}
+            accentColor="#0f172a"
+            loading={isLoading}
+          />
           <KPICard
             title="Total Platform Revenue"
             value={formatCurrency(stats.totalRevenue)}
@@ -143,8 +180,6 @@ export const Dashboard: React.FC = () => {
             accentColor="#f59e0b"
             loading={isLoading}
           />
-        )}
-        {!isInductionAdmin && (
           <KPICard
             title="Active Vendors"
             value={formatNumber(stats.activeVendors)}
@@ -154,17 +189,17 @@ export const Dashboard: React.FC = () => {
             accentColor="#10b981"
             loading={isLoading}
           />
-        )}
-        <KPICard
-          title="Active Vehicles"
-          value={formatNumber(stats.activeDrivers)}
-          change="On-duty vehicles"
-          changeType="neutral"
-          icon={<Users size={20} />}
-          accentColor="#3b82f6"
-          loading={isLoading}
-        />
-      </div>
+          <KPICard
+            title="Active Vehicles"
+            value={formatNumber(stats.activeDrivers)}
+            change="On-duty vehicles"
+            changeType="neutral"
+            icon={<Users size={20} />}
+            accentColor="#3b82f6"
+            loading={isLoading}
+          />
+        </div>
+      )}
 
       {!isInductionAdmin && (
       <>

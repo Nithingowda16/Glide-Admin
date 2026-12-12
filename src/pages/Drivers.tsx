@@ -66,9 +66,26 @@ export const Drivers: React.FC = () => {
       }),
   });
 
-  const drivers: Driver[] = data?.data?.data || [];
-  const total = data?.data?.total || 0;
-  const totalPages = data?.data?.totalPages || 1;
+  const allDrivers: Driver[] = data?.data?.data || [];
+  const filteredDrivers = allDrivers.filter((d) => {
+    const q = search.trim().toLowerCase();
+    const matchesSearch =
+      !q ||
+      d.name?.toLowerCase().includes(q) ||
+      d.phone?.toLowerCase().includes(q) ||
+      d.licenseNo?.toLowerCase().includes(q);
+    const matchesStatus =
+      statusFilter === 'ALL' ||
+      (statusFilter === 'ACTIVE' && d.isActive) ||
+      (statusFilter === 'INACTIVE' && !d.isActive);
+    const matchesCompany =
+      companyFilter === 'ALL' || d.companyId === companyFilter;
+    return matchesSearch && matchesStatus && matchesCompany;
+  });
+  const total = filteredDrivers.length;
+  const pageSize = 10;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const drivers = filteredDrivers.slice((page - 1) * pageSize, page * pageSize);
 
   const createMutation = useMutation({
     mutationFn: (data: typeof formData) => adminApi.createDriver(data),

@@ -157,11 +157,21 @@ export const adminApi = {
   getDriverReport: (params?: Record<string, unknown>) =>
     neonAdmin.getDriverReportFromNeon(params),
 
-  // Notifications
-  getNotifications: (_params?: Record<string, unknown>) =>
-    neonAdmin.getNotificationsFromNeon(),
-  markNotificationRead: (_id: string) => Promise.resolve({ data: { success: true } }),
-  markAllRead: () => Promise.resolve({ data: { success: true } }),
+  // Vehicle KPIs (Induction Admin Dashboard)
+  getVehicleKpis: () => neonAdmin.getVehicleKpisFromNeon(),
+
+  // Notifications & Internal Chat (Admins & Vendors only)
+  getNotifications: (params?: Record<string, unknown>) =>
+    neonAdmin.getNotificationsFromNeon(params),
+  createNotification: (data: Record<string, unknown>) =>
+    neonAdmin.createNotificationInNeon(data),
+  markNotificationRead: (id: string) =>
+    neonAdmin.markNotificationReadInNeon(id),
+  markAllRead: () => neonAdmin.markAllNotificationsReadInNeon(),
+  getChatMessages: (channel: string) =>
+    neonAdmin.getChatMessagesFromNeon(channel),
+  sendChatMessage: (data: Record<string, unknown>) =>
+    neonAdmin.sendChatMessageInNeon(data),
 
   // Audit Logs
   getAuditLogs: (_params?: Record<string, unknown>) =>

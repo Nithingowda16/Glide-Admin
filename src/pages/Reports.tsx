@@ -49,7 +49,7 @@ export const Reports: React.FC = () => {
   const driverReports = driverData?.data?.data || [];
 
   const handleExport = () => {
-    let dataset: any[] = [];
+    let dataset: Record<string, unknown>[] = [];
     let name = 'report';
     if (activeTab === 'trips') {
       dataset = tripReports;
@@ -65,8 +65,17 @@ export const Reports: React.FC = () => {
       name = 'driver-earnings-report';
     }
 
-    downloadCSV(dataset, name);
-    toast.success('CSV Report exported');
+    if (!dataset.length) {
+      toast.error('No records available to export for the selected date range');
+      return;
+    }
+
+    const ok = downloadCSV(dataset, name);
+    if (ok) {
+      toast.success('CSV Report exported successfully');
+    } else {
+      toast.error('Failed to export CSV report');
+    }
   };
 
   return (
